@@ -1,0 +1,7 @@
+node_modules/
+.env
+
+uploads/venues/*
+uploads/profiles/*
+!uploads/venues/.gitkeep
+!uploads/profiles/.gitkeep
