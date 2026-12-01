@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/shared/nav_controller.dart';
 import 'package:hall_mate/controller/manager/manager_nav_controller.dart';
@@ -12,6 +14,7 @@ import 'package:hall_mate/view/user/nav_bar_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthController extends GetxController {
+  final ApiController api = ApiController();
   final AppDataController data = Get.find<AppDataController>();
 
   @override
@@ -23,6 +26,7 @@ class AuthController extends GetxController {
   RxBool isCheck = false.obs;
   RxBool isObscure = true.obs;
   RxBool isVenueManager = false.obs;
+  RxBool isLoading = false.obs;
   RxString selectedVenueType = 'Banquet'.obs;
 
   // ── Login fields ──
@@ -36,31 +40,7 @@ class AuthController extends GetxController {
   TextEditingController phoneController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
 
-  // ══════════════════════════════════════════════════════════
-  // DUMMY ACCOUNTS (until the API is ready).
-  // A real login API sends back the user and the role, the same way.
-  // 'venueId' tells which venue a manager runs.
-  // ══════════════════════════════════════════════════════════
-  List<Map<String, String>> accounts = [
-    {
-      'name': 'Ali Raza',
-      'email': 'ali@hallmate.pk',
-      'password': '12345678',
-      'phone': '+92 300 1234567',
-      'role': 'Customer',
-      'venueId': '',
-    },
-    {
-      'name': 'Imran Siddiqui',
-      'email': 'imran@hallmate.pk',
-      'password': '12345678',
-      'phone': '+92 321 7654321',
-      'role': 'Venue manager',
-      'venueId': 'v1',
-    },
-  ];
-
-  // The account that is logged in now
+  // The account that is logged in now (filled from the server's answer)
   Map<String, String> currentUser = {};
 
   bool isManager() {
@@ -116,40 +96,53 @@ class AuthController extends GetxController {
     isCheck.value = !isCheck.value;
   }
 
-  // Finds the account with this email, or null
-  Map<String, String>? findAccount(String email) {
-    for (var account in accounts) {
-      if (account['email'] == email.trim().toLowerCase()) {
-        return account;
-      }
-    }
-    return null;
+  // The user the server sent back -> currentUser
+  void saveUser(Map<String, dynamic> user) {
+    currentUser = {
+      'id': '${user['id']}',
+      'name': '${user['name']}',
+      'email': '${user['email']}',
+      'phone': '${user['phone']}',
+      'role': user['role'] == 'manager' ? 'Venue manager' : 'Customer',
+      'venueId': '${user['venueId'] ?? ''}',
+    };
   }
 
-  // Opens the right home: the manager app or the customer app
-  void openHome() {
+  // Loads this person's data from the server, then opens the right home
+  Future<void> openHome() async {
+    await data.loadAll(isManager());
+
     if (isManager()) {
       Get.find<ManagerNavController>().changeIndex(0);
       Get.offAll(() => const ManagerNavBar());
     } else {
-      // The hearts of this customer
-      Get.find<FavouriteController>().loadFor(userName());
+      Get.find<FavouriteController>().loadSaved();
       Get.find<NavController>().changeIndex(0);
       Get.offAll(() => const NavBarWidget());
     }
   }
 
   // Splash: wait 3 seconds. If "Keep me logged in" was ticked last time,
-  // open the home straight away, else open the Login screen.
+  // ask the server who the saved token belongs to, else open Login.
   Future<void> splashLoader() async {
     await Future.delayed(const Duration(seconds: 3));
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final String savedEmail = prefs.getString('savedEmail') ?? '';
-    final Map<String, String>? account = findAccount(savedEmail);
+    final bool keepLoggedIn = prefs.getBool('keepLoggedIn') ?? false;
 
-    if (account != null) {
-      currentUser = account;
-      openHome();
+    if (keepLoggedIn) {
+      await authMe();
+    } else {
+      await api.removeToken();
+      Get.offAll(() => const LoginScreen());
+    }
+  }
+
+  Future<void> authMe() async {
+    var response = await api.get(url: ApiConstants.meApi, isToken: true);
+    if (response.$1 == 200) {
+      var meResponse = ApiController.readJson(response.$2);
+      saveUser(meResponse['user']);
+      await openHome();
     } else {
       Get.offAll(() => const LoginScreen());
     }
@@ -163,29 +156,33 @@ class AuthController extends GetxController {
       Get.snackbar('Missing details', 'Please enter your email and password');
       return;
     }
-
-    final Map<String, String>? account = findAccount(email);
-    if (account == null || account['password'] != password) {
-      Get.snackbar('Login failed', 'Wrong email or password');
+    if (isLoading.value) {
       return;
     }
 
-    currentUser = account;
+    isLoading.value = true;
+    var response = await api.post(
+      url: ApiConstants.logInApi,
+      body: {'email': email, 'password': password},
+    );
+    var logInResponse = ApiController.readJson(response.$2);
 
-    // Keep me logged in: remember the email for the next app start
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    if (isCheck.value) {
-      await prefs.setString('savedEmail', userEmail());
+    if (response.$1 == 200) {
+      await api.saveToken(token: logInResponse['token']);
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('keepLoggedIn', isCheck.value);
+
+      saveUser(logInResponse['user']);
+      loginPasswordController.clear();
+      await openHome();
+      Get.snackbar('Welcome', firstName());
     } else {
-      await prefs.remove('savedEmail');
+      Get.snackbar('Login failed', '${logInResponse['message']}');
     }
-
-    loginPasswordController.clear();
-    Get.snackbar('Welcome', firstName());
-    openHome();
+    isLoading.value = false;
   }
 
-  void signUp() {
+  Future<void> signUp() async {
     final String name = nameController.text.trim();
     final String email = emailController.text.trim().toLowerCase();
     final String phone = phoneController.text.trim();
@@ -204,54 +201,58 @@ class AuthController extends GetxController {
       Get.snackbar('Password', 'Use at least 8 characters');
       return;
     }
-    if (findAccount(email) != null) {
-      Get.snackbar('Email', 'An account with this email already exists');
-      return;
-    }
     if (isVenueManager.value && venueName.isEmpty) {
       Get.snackbar('Venue name', 'Please enter the name of your venue');
       return;
     }
-
-    // A manager gets an empty venue of the chosen type
-    String newVenueId = '';
-    if (isVenueManager.value) {
-      newVenueId = data.addVenue(
-        name: venueName,
-        type: selectedVenueType.value,
-        managerName: name,
-      );
+    if (isLoading.value) {
+      return;
     }
 
-    final Map<String, String> account = {
-      'name': name,
-      'email': email,
-      'password': password,
-      'phone': phone,
-      'role': isVenueManager.value ? 'Venue manager' : 'Customer',
-      'venueId': newVenueId,
-    };
-    accounts.add(account);
-    currentUser = account;
+    isLoading.value = true;
+    var response = await api.post(
+      url: ApiConstants.signUpApi,
+      body: {
+        'name': name,
+        'email': email,
+        'phone': phone,
+        'password': password,
+        'role': isVenueManager.value ? 'manager' : 'customer',
+        'venueName': venueName,
+        'venueType': selectedVenueType.value,
+      },
+    );
+    var signUpResponse = ApiController.readJson(response.$2);
 
-    nameController.clear();
-    emailController.clear();
-    phoneController.clear();
-    passwordController.clear();
-    venueNameController.clear();
+    if (response.$1 == 201) {
+      await api.saveToken(token: signUpResponse['token']);
+      saveUser(signUpResponse['user']);
 
-    if (isManager()) {
-      // Step 1 of the setup: the venue details form
-      Get.offAll(() => const VenueFormScreen(isSetup: true));
+      nameController.clear();
+      emailController.clear();
+      phoneController.clear();
+      passwordController.clear();
+      venueNameController.clear();
+
+      if (isManager()) {
+        // Step 1 of the setup: the venue details form
+        await data.loadAll(true);
+        Get.offAll(() => const VenueFormScreen(isSetup: true));
+      } else {
+        await openHome();
+        Get.snackbar('Welcome', 'Your account is ready');
+      }
     } else {
-      Get.snackbar('Welcome', 'Your account is ready');
-      openHome();
+      Get.snackbar('Sign up failed', '${signUpResponse['message']}');
     }
+    isLoading.value = false;
   }
 
   Future<void> logOut() async {
+    data.clearAll();
+    await api.removeToken();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
-    await prefs.remove('savedEmail');
+    await prefs.remove('keepLoggedIn');
     currentUser = {};
     isCheck.value = false;
     Get.offAll(() => const LoginScreen());

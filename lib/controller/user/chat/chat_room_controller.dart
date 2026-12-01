@@ -10,16 +10,15 @@ class ChatRoomController extends GetxController {
   TextEditingController messageController = TextEditingController();
 
   // Called by the send button (and the keyboard's send key).
-  // The message goes into the shared chat, so the manager sees it,
+  // The message goes to the server, so the manager sees it,
   // and she gets a "New message" notification.
-  // Later (API): POST /conversations/{id}/messages first.
-  void sendMessage(ChatModel chat) {
+  Future<void> sendMessage(ChatModel chat) async {
     final String text = messageController.text.trim();
     if (text.isEmpty) {
       return; // nothing typed, nothing to send
     }
-    data.sendMessage(chat, text, false);
     messageController.clear();
+    await data.sendMessage(chat, text, false);
   }
 
   @override

@@ -8,15 +8,15 @@ class ManagerChatRoomController extends GetxController {
 
   TextEditingController messageController = TextEditingController();
 
-  // The message goes into the shared chat (byManager = true),
+  // The message goes to the server (byManager = true),
   // so the customer sees it and gets a notification.
-  void sendMessage(ChatModel chat) {
+  Future<void> sendMessage(ChatModel chat) async {
     final String text = messageController.text.trim();
     if (text.isEmpty) {
-      return;
+      return; // nothing typed, nothing to send
     }
-    data.sendMessage(chat, text, true);
     messageController.clear();
+    await data.sendMessage(chat, text, true);
   }
 
   @override

@@ -29,7 +29,7 @@ class PhotoPlaceholder extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
 
-    // Pick the background and icon colour from the dummy style name.
+    // Pick the background and icon colour from the style name.
     Color bgColor = colors.photoEmerald;
     Color inkColor = colors.photoEmeraldInk;
     if (photoStyle == 'marigold') {

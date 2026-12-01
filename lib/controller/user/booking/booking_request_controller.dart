@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/controller/shared/auth_controller.dart';
 import 'package:hall_mate/model/booking_model.dart';
 import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
@@ -9,7 +8,6 @@ import 'package:hall_mate/view/user/booking/booking_detail_screen.dart';
 
 class BookingRequestController extends GetxController {
   final AppDataController data = Get.find<AppDataController>();
-  final AuthController auth = Get.find<AuthController>();
 
   final String venueId;
 
@@ -105,7 +103,9 @@ class BookingRequestController extends GetxController {
       'The manager can accept, decline or counter your offer. '
       'Unanswered offers expire after 24 hours.';
 
-  void sendRequest() {
+  RxBool isSending = false.obs;
+
+  Future<void> sendRequest() async {
     if (offer.value <= 0) {
       Get.snackbar('Price missing', 'Please enter your offer');
       return;
@@ -114,19 +114,23 @@ class BookingRequestController extends GetxController {
       Get.snackbar('Date not available', 'Please pick another date');
       return;
     }
+    if (isSending.value) {
+      return; // already sending, a second tap does nothing
+    }
 
-    // Adds the request to the shared list, so the manager sees it
-    final String newId = data.sendRequest(
+    isSending.value = true;
+    final String? newId = await data.sendRequest(
       venue: venue(),
-      customerName: auth.userName(),
-      customerPhone: auth.userPhone(),
       eventType: eventTypes[selectedEventIndex.value],
       date: eventDate.value,
       guests: guests.value,
       amount: offer.value,
     );
+    isSending.value = false;
 
-    // Get.off: the request screen closes and the new booking opens
+    if (newId == null) {
+      return; // the server said no, its message is already shown
+    }
     Get.off(() => BookingDetailScreen(bookingId: newId));
     Get.snackbar('Request sent', 'The manager will reply within 24 hours');
   }

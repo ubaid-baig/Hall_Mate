@@ -100,9 +100,11 @@ class VenueFormController extends GetxController {
     aboutLength.value = v.about.length;
   }
 
-  // Checks the fields, then saves them into the shared venue.
-  // Returns false (and shows a message) if something is wrong.
-  bool save() {
+  RxBool isSaving = false.obs;
+
+  // Checks the form, then sends it to the server.
+  // true = saved. false = something is missing or the server said no.
+  Future<bool> save() async {
     final String name = nameController.text.trim();
     final int rent = int.tryParse(rentController.text.replaceAll(',', '')) ?? 0;
     final int minGuests = int.tryParse(minGuestsController.text) ?? 0;
@@ -128,32 +130,35 @@ class VenueFormController extends GetxController {
       Get.snackbar('About', 'Please keep it under $aboutMaxLength letters');
       return false;
     }
+    if (isSaving.value) {
+      return false;
+    }
 
-    final VenueModel v = venue();
-    v.name = name;
-    v.area = selectedArea.value;
-    v.address = addressController.text.trim();
-    v.rent = rent;
-    v.minGuests = minGuests;
-    v.maxGuests = maxGuests;
-    v.about = aboutController.text.trim();
-    v.features = List<String>.from(selectedFeatures);
-
-    // Shown to customers once it has a rent, an area and a photo
-    data.checkLive(v);
-    return true;
+    isSaving.value = true;
+    final bool isSaved = await data.saveVenue(
+      name: name,
+      area: selectedArea.value,
+      address: addressController.text.trim(),
+      rent: rent,
+      minGuests: minGuests,
+      maxGuests: maxGuests,
+      about: aboutController.text.trim(),
+      features: List<String>.from(selectedFeatures),
+    );
+    isSaving.value = false;
+    return isSaved;
   }
 
-  // "Save" in the My venue tab
-  void saveChanges() {
-    if (save()) {
+  // "Save changes" (venue already set up)
+  Future<void> saveChanges() async {
+    if (await save()) {
       Get.snackbar('Saved', 'Customers now see the new details');
     }
   }
 
-  // "Save & continue" in the setup after sign up: step 2 is the photos
-  void saveAndContinue() {
-    if (save()) {
+  // "Save & continue" (first setup): next is Photos & videos
+  Future<void> saveAndContinue() async {
+    if (await save()) {
       Get.to(() => const MediaManagerScreen(isSetup: true));
     }
   }

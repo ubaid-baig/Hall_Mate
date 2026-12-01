@@ -41,12 +41,23 @@ class PaymentController extends GetxController {
     return '${booking.venueName} · ${AppFormat.shortDate(booking.eventDate)}';
   }
 
-  // Later (API): send the payment to the server first.
+  // Sends the payment to the server.
   // The booking becomes Confirmed for BOTH sides,
   // and the manager gets an "Advance received" notification.
-  void pay(BookingModel booking) {
+  RxBool isPaying = false.obs;
+
+  Future<void> pay(BookingModel booking) async {
+    if (isPaying.value) {
+      return;
+    }
     final String method = methods[selectedMethodIndex.value]['title']!;
-    data.payAdvance(booking, method);
-    Get.off(() => BookingConfirmedScreen(bookingId: booking.id));
+
+    isPaying.value = true;
+    final bool isDone = await data.payAdvance(booking, method);
+    isPaying.value = false;
+
+    if (isDone) {
+      Get.off(() => BookingConfirmedScreen(bookingId: booking.id));
+    }
   }
 }

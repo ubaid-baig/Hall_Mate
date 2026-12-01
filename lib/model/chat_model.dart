@@ -9,15 +9,23 @@ class MessageModel {
     required this.byManager,
     required this.sentAt,
   });
+
+  factory MessageModel.fromJson(Map<String, dynamic> json) {
+    return MessageModel(
+      text: json['text'] ?? '',
+      byManager: json['byManager'] ?? false,
+      sentAt: DateTime.parse(json['sentAt']).toLocal(),
+    );
+  }
 }
 
 // One conversation between a customer and a venue.
 // The customer sees it in Chat, the manager sees the same one in her Chat.
 class ChatModel {
-  String id; // for example 'c1'
+  String id;
   String venueId;
   String venueName;
-  String venuePhoto; // DUMMY ONLY: colour of the circle
+  String venuePhoto; // colour of the circle
   String managerName;
   String customerName;
   String? bookingId; // the booking this chat is about (can be null)
@@ -37,6 +45,39 @@ class ChatModel {
     this.unreadForCustomer = 0,
     this.unreadForManager = 0,
   });
+
+  factory ChatModel.fromJson(Map<String, dynamic> json) {
+    List<MessageModel> messageList = [];
+    for (var item in json['messages'] ?? []) {
+      messageList.add(MessageModel.fromJson(item));
+    }
+
+    return ChatModel(
+      id: json['id'] ?? '',
+      venueId: json['venueId'] ?? '',
+      venueName: json['venueName'] ?? '',
+      venuePhoto: 'emerald',
+      managerName: json['managerName'] ?? '',
+      customerName: json['customerName'] ?? '',
+      bookingId: json['bookingId'],
+      messages: messageList,
+      unreadForCustomer: json['unreadForCustomer'] ?? 0,
+      unreadForManager: json['unreadForManager'] ?? 0,
+    );
+  }
+
+  // Shown while a chat is not loaded yet (so the screen never crashes)
+  factory ChatModel.empty(String id) {
+    return ChatModel(
+      id: id,
+      venueId: '',
+      venueName: '',
+      venuePhoto: 'emerald',
+      managerName: '',
+      customerName: '',
+      messages: [],
+    );
+  }
 
   // The last message text, shown in the chat list
   String lastText() {

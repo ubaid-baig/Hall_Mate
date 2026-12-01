@@ -8,7 +8,7 @@ class ConversationTile extends StatelessWidget {
   final String message; // API: last message
   final String time; // API: time of the last message
   final int unreadCount; // API: number of unread messages
-  final String avatarStyle; // DUMMY ONLY: emerald, marigold, slate or primary
+  final String avatarStyle; // emerald, marigold, slate or primary
   final bool showDivider; // false for the last row
   final VoidCallback onTap; // runs when the row is tapped
 
@@ -29,7 +29,7 @@ class ConversationTile extends StatelessWidget {
     final colors = AppColors.of(context);
     final bool hasUnread = unreadCount > 0;
 
-    // Pick the circle colour from the dummy style name.
+    // Pick the circle colour from the style name.
     Color avatarBg = colors.photoEmerald;
     Color avatarInk = colors.photoEmeraldInk;
     if (avatarStyle == 'marigold') {

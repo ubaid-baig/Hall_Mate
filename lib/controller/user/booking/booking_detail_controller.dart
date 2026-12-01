@@ -74,16 +74,20 @@ class BookingDetailController extends GetxController {
   }
 
   // Accepts the venue's price, then the payment screen opens
-  void accept(BookingModel booking) {
-    data.acceptOffer(booking, false);
+  Future<void> accept(BookingModel booking) async {
+    final bool isDone = await data.acceptOffer(booking, false);
+    if (!isDone) {
+      return;
+    }
     Get.to(() => PaymentScreen(bookingId: booking.id));
     Get.snackbar('Offer accepted', 'Pay the advance to confirm your date');
   }
 
-  // Opens the chat with this venue (a new chat is made if there is none)
-  void openChat(BookingModel booking) {
-    final ChatModel chat = data.chatFor(booking);
-    data.markChatRead(chat, false);
+  Future<void> openChat(BookingModel booking) async {
+    final ChatModel? chat = await data.chatFor(booking);
+    if (chat == null) {
+      return;
+    }
     Get.to(() => ChatRoomScreen(chatId: chat.id));
   }
 }

@@ -1,4 +1,6 @@
 import 'package:get/get.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 
@@ -6,61 +8,72 @@ import 'package:hall_mate/model/venue_model.dart';
 // because Home, Search, Venue detail, Saved venues and Profile all use it.
 class FavouriteController extends GetxController {
   final AppDataController data = Get.find<AppDataController>();
+  final ApiController api = ApiController();
 
-  // DUMMY DATA: the saved venues of every customer (by name)
-  Map<String, List<String>> savedByCustomer = {
-    'Ali Raza': ['v1', 'v2', 'v4'],
-  };
-
-  // The saved venues of the customer who is logged in.
-  // Only the ids are saved. The venue itself comes from the shared list,
-  // so a change by the manager (new photo, new rent) shows here too.
+  // The ids of the venues the logged-in customer saved
   RxList<String> savedIds = <String>[].obs;
 
-  String customerName = '';
-
-  // Called after login: shows this customer's hearts
-  void loadFor(String name) {
-    customerName = name;
-    savedIds.assignAll(savedByCustomer[name] ?? []);
+  // After login: the server marks every saved venue with isFavourite
+  void loadSaved() {
+    List<String> ids = [];
+    for (var venue in data.venues) {
+      if (venue.isFavourite) {
+        ids.add(venue.id);
+      }
+    }
+    savedIds.assignAll(ids);
   }
 
-  // Is this venue saved? (true = red heart)
   bool isSaved(String venueId) {
     return savedIds.contains(venueId);
   }
 
-  // Called when any heart is tapped.
-  // Saved -> remove it. Not saved -> add it.
-  void toggleFavourite(String venueId) {
-    if (savedIds.contains(venueId)) {
+  // The heart changes straight away. If the server says no, it changes back.
+  Future<void> toggleFavourite(String venueId) async {
+    final bool wasSaved = savedIds.contains(venueId);
+    if (wasSaved) {
       savedIds.remove(venueId);
     } else {
       savedIds.add(venueId);
     }
-    // Remember it for this customer (for the next login)
-    savedByCustomer[customerName] = List<String>.from(savedIds);
+
+    var response = await api.post(
+      url: '${ApiConstants.favouritesApi}/$venueId',
+      isToken: true,
+    );
+
+    if (response.$1 != 200 && response.$1 != 201) {
+      if (wasSaved) {
+        savedIds.add(venueId);
+      } else {
+        savedIds.remove(venueId);
+      }
+      var json = ApiController.readJson(response.$2);
+      Get.snackbar('Not saved', '${json['message']}');
+    }
   }
 
+  // The saved venues (only the ones customers can still see)
   List<VenueModel> savedVenues() {
     List<VenueModel> result = [];
     for (var id in savedIds) {
-      result.add(data.venueById(id));
+      for (var venue in data.venues) {
+        if (venue.id == id) {
+          result.add(venue);
+        }
+      }
     }
     return result;
   }
 
-  // ── Saved venues screen ──
-  // The chips on top. Their text must match the venues' type.
+  // ── Filter chips on the Saved venues screen ──
   List<String> filters = ['All', 'Banquet', 'Ballroom', 'Outdoor'];
-
   RxInt selectedFilterIndex = 0.obs;
 
   void selectFilter(int index) {
     selectedFilterIndex.value = index;
   }
 
-  // Only the saved venues of the selected chip (or all of them for "All")
   List<VenueModel> filteredVenues() {
     if (selectedFilterIndex.value == 0) {
       return savedVenues();
@@ -75,7 +88,6 @@ class FavouriteController extends GetxController {
     return result;
   }
 
-  // "3 venues" under the title
   String countText() {
     if (savedIds.length == 1) {
       return '1 venue';

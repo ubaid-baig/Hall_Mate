@@ -71,23 +71,28 @@ class RequestDetailController extends GetxController {
   }
 
   // The customer's price is accepted. The customer can now pay the advance.
-  void accept(BookingModel booking) {
-    data.acceptOffer(booking, true);
-    Get.snackbar(
-      'Offer accepted',
-      '${booking.customerName} can now pay the advance',
-    );
+  Future<void> accept(BookingModel booking) async {
+    final bool isDone = await data.acceptOffer(booking, true);
+    if (isDone) {
+      Get.snackbar(
+        'Offer accepted',
+        '${booking.customerName} can now pay the advance',
+      );
+    }
   }
 
-  void decline(BookingModel booking) {
-    data.declineRequest(booking);
-    Get.snackbar('Request declined', '${booking.customerName} has been told');
+  Future<void> decline(BookingModel booking) async {
+    final bool isDone = await data.declineRequest(booking);
+    if (isDone) {
+      Get.snackbar('Request declined', '${booking.customerName} has been told');
+    }
   }
 
-  // Opens the chat with this customer (a new chat is made if there is none)
-  void openChat(BookingModel booking) {
-    final ChatModel chat = data.chatFor(booking);
-    data.markChatRead(chat, true);
+  Future<void> openChat(BookingModel booking) async {
+    final ChatModel? chat = await data.chatFor(booking);
+    if (chat == null) {
+      return;
+    }
     Get.to(() => ManagerChatRoomScreen(chatId: chat.id));
   }
 }

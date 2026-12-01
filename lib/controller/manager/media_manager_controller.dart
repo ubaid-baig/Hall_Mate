@@ -7,11 +7,13 @@ import 'package:hall_mate/view/manager/manager_nav_bar.dart';
 import 'package:image_picker/image_picker.dart';
 
 // Photos & videos of the manager's venue.
-// Everything is saved into the shared venue, so customers see the new
+// Every change is sent to the server, so customers see the new
 // photos in Search, Venue detail and the Media gallery.
 class MediaManagerController extends GetxController {
   final AppDataController data = Get.find<AppDataController>();
   final AuthController auth = Get.find<AuthController>();
+
+  RxBool isUploading = false.obs;
 
   VenueModel venue() {
     return data.venueById(auth.venueId());
@@ -28,11 +30,28 @@ class MediaManagerController extends GetxController {
     return result;
   }
 
+  // The cover is the first photo
   bool isCover(MediaModel item) {
     return venue().cover() == item;
   }
 
-  // Opens the phone's gallery. More than one photo can be picked.
+  // Sends the picked files to the server
+  Future<void> upload(List<String> filePaths, String doneText) async {
+    if (isUploading.value) {
+      Get.snackbar('Please wait', 'The last upload is still going');
+      return;
+    }
+
+    isUploading.value = true;
+    Get.snackbar('Uploading', 'Please keep the app open');
+    final bool isDone = await data.uploadMedia(filePaths);
+    isUploading.value = false;
+
+    if (isDone) {
+      Get.snackbar('Uploaded', doneText);
+    }
+  }
+
   Future<void> addPhotos() async {
     ImagePicker picker = ImagePicker();
     List<XFile> files = await picker.pickMultiImage();
@@ -40,47 +59,42 @@ class MediaManagerController extends GetxController {
       return; // nothing picked
     }
 
-    final int start = venue().photos().length;
-    List<MediaModel> items = [];
-    for (int i = 0; i < files.length; i++) {
-      items.add(
-        MediaModel(title: 'Photo ${start + i + 1}', filePath: files[i].path),
-      );
+    List<String> paths = [];
+    for (var file in files) {
+      paths.add(file.path);
     }
-    data.addMedia(venue(), items);
-    Get.snackbar('Uploaded', '${files.length} photo(s) added');
+    await upload(paths, '${files.length} photo(s) added');
   }
 
-  // Opens the phone's gallery to pick one video.
   Future<void> addVideo() async {
     ImagePicker picker = ImagePicker();
     XFile? file = await picker.pickVideo(source: ImageSource.gallery);
     if (file == null) {
       return; // nothing picked
     }
-    data.addMedia(venue(), [
-      MediaModel(title: file.name, isVideo: true, filePath: file.path),
-    ]);
-    Get.snackbar('Uploaded', 'Your video was added');
+    await upload([file.path], 'Your video was added');
   }
 
-  void setCover(MediaModel item) {
-    data.setCover(venue(), item);
-    Get.snackbar('Cover changed', 'This photo now shows first in search');
+  Future<void> setCover(MediaModel item) async {
+    final bool isDone = await data.setCover(item);
+    if (isDone) {
+      Get.snackbar('Cover changed', 'This photo now shows first in search');
+    }
   }
 
-  void delete(MediaModel item) {
-    data.deleteMedia(venue(), item);
-    Get.snackbar('Deleted', '${item.title} was removed');
+  Future<void> delete(MediaModel item) async {
+    final bool isDone = await data.deleteMedia(item);
+    if (isDone) {
+      Get.snackbar('Deleted', '${item.title} was removed');
+    }
   }
 
-  // Last step of the setup after sign up
+  // "Finish setup": the server made the venue live after the first photo
   void finishSetup() {
     if (venue().photos().isEmpty) {
       Get.snackbar('Add a photo', 'Customers need at least one photo of your venue');
       return;
     }
-    data.checkLive(venue());
     Get.find<ManagerNavController>().changeIndex(0);
     Get.offAll(() => const ManagerNavBar());
     Get.snackbar('Your venue is live', 'Customers can now find and book it');

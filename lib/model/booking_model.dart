@@ -9,20 +9,27 @@ class OfferModel {
     required this.byManager,
     required this.sentAt,
   });
+
+  factory OfferModel.fromJson(Map<String, dynamic> json) {
+    return OfferModel(
+      amount: json['amount'] ?? 0,
+      byManager: json['byManager'] ?? false,
+      sentAt: DateTime.parse(json['sentAt']).toLocal(),
+    );
+  }
 }
 
 // One booking between a customer and a venue.
-// The customer side and the manager side both read the SAME object,
-// so a change made by one side shows on the other side straight away.
 //
 // Status flow:
 // Requested -> Negotiating -> Accepted -> Confirmed -> Completed
 // (or Declined by the manager)
 class BookingModel {
-  String id; // for example 'HM-1042'
+  String id; // the booking number people see, for example 'HM-1042'
+  String serverId; // the server's id, used when we send a request about it
   String venueId;
   String venueName;
-  String venuePhoto; // DUMMY ONLY: colour of the venue box
+  String venuePhoto; // colour of the venue box when there is no photo
   String customerName;
   String customerPhone;
   String eventType; // Walima, Barat, Mehndi, Birthday, Corporate
@@ -36,6 +43,7 @@ class BookingModel {
 
   BookingModel({
     required this.id,
+    this.serverId = '',
     required this.venueId,
     required this.venueName,
     required this.venuePhoto,
@@ -50,6 +58,49 @@ class BookingModel {
     this.paymentMethod = '',
     this.isReviewed = false,
   });
+
+  factory BookingModel.fromJson(Map<String, dynamic> json) {
+    List<OfferModel> offerList = [];
+    for (var item in json['offers'] ?? []) {
+      offerList.add(OfferModel.fromJson(item));
+    }
+
+    return BookingModel(
+      id: json['code'] ?? '',
+      serverId: json['id'] ?? '',
+      venueId: json['venueId'] ?? '',
+      venueName: json['venueName'] ?? '',
+      venuePhoto: 'emerald',
+      customerName: json['customerName'] ?? '',
+      customerPhone: json['customerPhone'] ?? '',
+      eventType: json['eventType'] ?? '',
+      eventDate: DateTime.parse(json['eventDate']),
+      guests: json['guests'] ?? 0,
+      listedRent: json['listedRent'] ?? 0,
+      status: json['status'] ?? '',
+      offers: offerList,
+      paymentMethod: json['paymentMethod'] ?? '',
+      isReviewed: json['isReviewed'] ?? false,
+    );
+  }
+
+  // Shown while a booking is not loaded yet (so the screen never crashes)
+  factory BookingModel.empty(String id) {
+    return BookingModel(
+      id: id,
+      venueId: '',
+      venueName: '',
+      venuePhoto: 'emerald',
+      customerName: '',
+      customerPhone: '',
+      eventType: '',
+      eventDate: DateTime.now(),
+      guests: 0,
+      listedRent: 0,
+      status: 'Loading',
+      offers: [OfferModel(amount: 0, byManager: false, sentAt: DateTime.now())],
+    );
+  }
 
   // ══════════════ All the booking maths lives here ══════════════
 

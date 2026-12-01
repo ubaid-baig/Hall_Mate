@@ -42,7 +42,9 @@ class WriteReviewController extends GetxController {
 
   // The review is added to the venue, so every customer sees it
   // on Venue detail, and the manager gets a "New review" notification.
-  void postReview(BookingModel booking) {
+  RxBool isPosting = false.obs;
+
+  Future<void> postReview(BookingModel booking) async {
     final String text = reviewController.text.trim();
     if (text.isEmpty) {
       Get.snackbar('Review missing', 'Please write a few words');
@@ -52,9 +54,18 @@ class WriteReviewController extends GetxController {
       Get.snackbar('Too long', 'Please keep it under 500 letters');
       return;
     }
-    data.addReview(booking, overallRating.value, text);
-    Get.back();
-    Get.snackbar('Thank you!', 'Your review has been posted');
+    if (isPosting.value) {
+      return;
+    }
+
+    isPosting.value = true;
+    final bool isDone = await data.addReview(booking, overallRating.value, text);
+    isPosting.value = false;
+
+    if (isDone) {
+      Get.back();
+      Get.snackbar('Thank you!', 'Your review has been posted');
+    }
   }
 
   @override

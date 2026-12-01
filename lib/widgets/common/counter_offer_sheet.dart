@@ -174,10 +174,10 @@ class CounterOfferSheet extends StatelessWidget {
                     bgColor: colors.primary,
                     borderColor: colors.primary,
                     textColor: colors.textOnPrimary,
-                    // Adds the offer to the shared booking, closes the sheet
-                    onTap: () {
-                      final bool isSent = controller.send(booking, isManager);
-                      if (isSent) {
+                    // Sends the offer to the server, then closes the sheet
+                    onTap: () async {
+                      final bool isSent = await controller.send(booking, isManager);
+                      if (isSent && context.mounted) {
                         Navigator.pop(context);
                         Get.snackbar(
                           'Counter offer sent',

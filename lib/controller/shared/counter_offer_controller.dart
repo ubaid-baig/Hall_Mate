@@ -42,7 +42,10 @@ class CounterOfferController extends GetxController {
   }
 
   // Returns true if the offer was sent (then the sheet closes)
-  bool send(BookingModel booking, bool byManager) {
+  RxBool isSending = false.obs;
+
+  // true = the offer reached the server (the sheet can close)
+  Future<bool> send(BookingModel booking, bool byManager) async {
     if (price.value <= 0) {
       Get.snackbar('Price missing', 'Please enter your price');
       return false;
@@ -51,7 +54,13 @@ class CounterOfferController extends GetxController {
       Get.snackbar('Same price', 'To agree to this price, tap Accept instead');
       return false;
     }
-    data.sendOffer(booking, price.value, byManager);
-    return true;
+    if (isSending.value) {
+      return false;
+    }
+
+    isSending.value = true;
+    final bool isSent = await data.sendOffer(booking, price.value, byManager);
+    isSending.value = false;
+    return isSent;
   }
 }

@@ -1,20 +1,36 @@
 // One photo or video of a venue.
 class MediaModel {
+  String id; // the server's id (used to set the cover or delete it)
   String title; // for example 'Main hall'
   bool isVideo;
-  // DUMMY ONLY: the colour of the grey box until a real file is picked
+
+  // The colour of the grey box when there is no picture
   // ('emerald', 'marigold' or 'slate')
   String photoStyle;
-  // The path of a photo or video the manager picked from the phone.
-  // null = dummy item (only a coloured box is shown)
+
+  // The address of the file on the server, like /uploads/venues/a.jpg
+  String? url;
+
+  // A photo picked from the phone that is not uploaded yet
   String? filePath;
 
   MediaModel({
+    this.id = '',
     required this.title,
     this.isVideo = false,
     this.photoStyle = 'emerald',
+    this.url,
     this.filePath,
   });
+
+  factory MediaModel.fromJson(Map<String, dynamic> json) {
+    return MediaModel(
+      id: json['id'] ?? '',
+      title: json['title'] ?? '',
+      isVideo: json['isVideo'] ?? false,
+      url: json['url'],
+    );
+  }
 }
 
 // One review a customer wrote after the event.
@@ -30,10 +46,19 @@ class ReviewModel {
     required this.rating,
     required this.text,
   });
+
+  factory ReviewModel.fromJson(Map<String, dynamic> json) {
+    return ReviewModel(
+      customerName: json['customerName'] ?? '',
+      eventLine: json['eventLine'] ?? '',
+      rating: json['rating'] ?? 0,
+      text: json['text'] ?? '',
+    );
+  }
 }
 
 class VenueModel {
-  String id; // for example 'v1'
+  String id;
   String name;
   String type; // 'Ballroom', 'Banquet' or 'Outdoor'
   String area; // for example 'Gulshan-e-Iqbal'
@@ -43,12 +68,20 @@ class VenueModel {
   int maxGuests;
   String about;
   List<String> features; // for example ['Family hall', 'Parking']
-  String photoStyle; // DUMMY ONLY: colour of the cover box
+  String photoStyle; // colour of the box when there is no photo
   String managerName;
+
   // false = the manager has not finished the setup, so customers can't see it
   bool isLive;
+
   List<MediaModel> media;
   List<ReviewModel> reviews;
+
+  // The coming dates that are already taken
+  List<DateTime> bookedDates;
+
+  // true = the logged-in customer saved it (the heart)
+  bool isFavourite;
 
   VenueModel({
     required this.id,
@@ -66,7 +99,67 @@ class VenueModel {
     required this.isLive,
     required this.media,
     required this.reviews,
+    this.bookedDates = const <DateTime>[],
+    this.isFavourite = false,
   });
+
+  factory VenueModel.fromJson(Map<String, dynamic> json) {
+    List<MediaModel> mediaList = [];
+    for (var item in json['media'] ?? []) {
+      mediaList.add(MediaModel.fromJson(item));
+    }
+
+    List<ReviewModel> reviewList = [];
+    for (var item in json['reviews'] ?? []) {
+      reviewList.add(ReviewModel.fromJson(item));
+    }
+
+    List<DateTime> dates = [];
+    for (var item in json['bookedDates'] ?? []) {
+      dates.add(DateTime.parse(item));
+    }
+
+    return VenueModel(
+      id: json['id'] ?? '',
+      name: json['name'] ?? '',
+      type: json['type'] ?? 'Banquet',
+      area: json['area'] ?? '',
+      address: json['address'] ?? '',
+      rent: json['rent'] ?? 0,
+      minGuests: json['minGuests'] ?? 0,
+      maxGuests: json['maxGuests'] ?? 0,
+      about: json['about'] ?? '',
+      features: List<String>.from(json['features'] ?? []),
+      photoStyle: 'emerald',
+      managerName: json['managerName'] ?? '',
+      isLive: json['isLive'] ?? false,
+      media: mediaList,
+      reviews: reviewList,
+      bookedDates: dates,
+      isFavourite: json['isFavourite'] ?? false,
+    );
+  }
+
+  // Shown while a venue is not loaded yet (so the screen never crashes)
+  factory VenueModel.empty(String id) {
+    return VenueModel(
+      id: id,
+      name: '',
+      type: 'Banquet',
+      area: '',
+      address: '',
+      rent: 0,
+      minGuests: 0,
+      maxGuests: 0,
+      about: '',
+      features: [],
+      photoStyle: 'emerald',
+      managerName: '',
+      isLive: false,
+      media: [],
+      reviews: [],
+    );
+  }
 
   // "Gulshan-e-Iqbal · up to 500 guests"
   String subtitle() {
