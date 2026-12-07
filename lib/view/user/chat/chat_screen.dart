@@ -72,6 +72,8 @@ class ChatScreen extends StatelessWidget {
             // ── Conversations ──
             Expanded(
               child: SingleChildScrollView(
+                // Neeche pohanchne par agla page
+                controller: controller.scrollController,
                 child: Padding(
                   padding: EdgeInsets.only(
                     left: sw * 0.05,
@@ -87,8 +89,14 @@ class ChatScreen extends StatelessWidget {
                     // Obx: the list changes while you type, and when a
                     // new message arrives
                     child: Obx(() {
-                      final List<ChatModel> chats =
-                          controller.filteredConversations();
+                      final List<ChatModel> chats = controller.chats;
+
+                      if (controller.isLoading.value && chats.isEmpty) {
+                        return const Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
 
                       if (chats.isEmpty) {
                         return Padding(
@@ -103,7 +111,8 @@ class ChatScreen extends StatelessWidget {
                       }
 
                       return Column(
-                        children: chats.map((chat) {
+                        children: [
+                        ...chats.map((chat) {
                           return ConversationTile(
                             initials: AppFormat.initials(chat.venueName),
                             name: chat.venueName,
@@ -116,7 +125,14 @@ class ChatScreen extends StatelessWidget {
                               controller.openChat(chat);
                             },
                           );
-                        }).toList(),
+                        }),
+                        // Agla page aa raha hai
+                        if (controller.isLoading.value)
+                          const Padding(
+                            padding: EdgeInsets.all(12),
+                            child: CircularProgressIndicator(),
+                          ),
+                        ],
                       );
                     }),
                   ),

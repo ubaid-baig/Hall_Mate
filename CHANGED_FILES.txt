@@ -1,0 +1,18 @@
+HALL MATE - API update (1 Dec 2026)
+Unzip this into D:\DSTP\hall_mate and choose "Replace the files".
+
+1) DELETE this file yourself (a zip cannot delete):
+   lib\controller\shared\app_data_controller.dart
+
+2) NEW files:
+   lib\model\booking_request_model.dart
+   lib\controller\user\booking\booking_confirmed_controller.dart
+   backend\utils\paging.js
+
+3) CHANGED files: everything else inside lib\ and backend\ in this zip.
+
+4) After unzipping:
+   - Stop "npm run dev" (Ctrl+C) and start it again
+   - npm run seed   (fresh demo data)
+   - npm test       (in a second terminal, while the server runs)
+   - Android Studio: Code > Reformat Code on lib (Ctrl+Alt+L), then Run

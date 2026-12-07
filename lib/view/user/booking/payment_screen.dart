@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/user/booking/payment_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/widgets/common/action_button.dart';
 import 'package:hall_mate/widgets/common/detail_row.dart';
@@ -21,17 +20,23 @@ class PaymentScreen extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final PaymentController controller = Get.put(PaymentController());
-    final AppDataController data = Get.find<AppDataController>();
-
-    // The maths comes from the booking:
-    // advance = price ÷ 4, balance = price - advance
-    final BookingModel booking = data.bookingById(bookingId);
+    final PaymentController controller = Get.put(
+      PaymentController(bookingId),
+      tag: bookingId,
+    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
-        child: Column(
+        // Obx: API se data aane tak loader, phir screen
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          // advance = price ÷ 4, balance = price - advance (model ki maths)
+          final BookingModel booking = controller.booking.value;
+
+          return Column(
           children: [
             // ── Top bar ──
             Padding(
@@ -58,7 +63,7 @@ class PaymentScreen extends StatelessWidget {
                       Text('Pay advance', style: AppTextStyles.h3()),
                       const SizedBox(height: 2),
                       Text(
-                        'Booking ${booking.id}',
+                        'Booking ${booking.code}',
                         style: AppTextStyles.caption(color: colors.textMuted),
                       ),
                     ],
@@ -250,7 +255,8 @@ class PaymentScreen extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }

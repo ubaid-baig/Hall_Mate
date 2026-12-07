@@ -74,6 +74,10 @@ function day(n) {
   check('signup short password 400', r.status === 400);
   r = await call('POST', '/api/auth/signup', null, { name: 'X', email: 'nope', phone: '1', password: '12345678' });
   check('signup bad email 400', r.status === 400);
+  r = await call('POST', '/api/auth/signup', null, { name: 'X', email: 'test.p@hallmate.test', phone: '03001234567', password: '12345678' });
+  check('signup phone without +92 400', r.status === 400 && r.body.message.includes('+92'), r.body);
+  r = await call('POST', '/api/auth/signup', null, { name: 'X', email: 'test.p@hallmate.test', phone: '+92 300 12345', password: '12345678' });
+  check('signup short phone 400', r.status === 400 && r.body.message.includes('+92'), r.body);
   r = await call('POST', '/api/auth/signup', null, { name: 'X', email: 'ali@hallmate.pk', phone: '1', password: '12345678' });
   check('signup duplicate 400', r.status === 400);
   r = await call('POST', '/api/auth/signup', null, { name: 'Mgr', email: 'test.m@hallmate.test', phone: '1', password: '12345678', role: 'manager' });
@@ -88,6 +92,8 @@ function day(n) {
 
   r = await call('PUT', '/api/auth/me', tc, { phone: '+92 300 9999999' });
   check('update profile', r.status === 200 && r.body.user.phone === '+92 300 9999999');
+  r = await call('PUT', '/api/auth/me', tc, { phone: '12345' });
+  check('update profile bad phone 400', r.status === 400);
   r = await call('PUT', '/api/auth/change-password', tc, { currentPassword: 'wrongwrong', newPassword: 'abcdefgh' });
   check('change password wrong current', r.status === 400);
   r = await call('PUT', '/api/auth/change-password', tc, { currentPassword: '12345678', newPassword: 'abcdefgh' });
@@ -96,7 +102,7 @@ function day(n) {
   check('login with new password', r.status === 200);
 
   r = await call('POST', '/api/auth/forgot-password', null, { email: 'nobody@hallmate.test' });
-  check('forgot unknown email same answer', r.status === 200 && r.body.devCode === undefined);
+  check('forgot unknown email 404', r.status === 404 && r.body.devCode === undefined, r.body);
   r = await call('POST', '/api/auth/forgot-password', null, { email: 'test.customer@hallmate.test' });
   check('forgot password gives code', r.status === 200 && /^\d{6}$/.test(r.body.devCode), r.body);
   const code = r.body.devCode;
@@ -126,6 +132,8 @@ function day(n) {
   const alNoorId = idOfVenue('Al-Noor Banquet & Marquee');
   const noorId = idOfVenue('Noor Ballroom');
   check('venue shape', shaan && shaan.managerName === 'Imran Siddiqui' && shaan.media.length === 16 && shaan.reviews.length === 3 && shaan.photoCount === 15 && shaan.videoCount === 1, shaan && { m: shaan.media.length, p: shaan.photoCount });
+  const allSpots = r.body.venues.map((v) => `${v.latitude},${v.longitude}`);
+  check('every venue has its own location', r.body.venues.every((v) => typeof v.latitude === 'number' && typeof v.longitude === 'number') && new Set(allSpots).size === allSpots.length, allSpots);
   check('cover first', shaan.media[0].isCover && shaan.media[0].title === 'Main hall' && shaan.media[15].isVideo);
   check('favourites flags', r.body.venues.filter((v) => v.isFavourite).map((v) => v.name).sort().join() === 'Noor Ballroom,Royal Palm Banquet,Shaan Banquet Hall', r.body.venues.map((v) => [v.name, v.isFavourite]));
   check('bookedDates shaan has faisal date', shaan.bookedDates.includes(day(4)), shaan.bookedDates);
@@ -145,6 +153,10 @@ function day(n) {
   check('filter free on date (Shaan taken)', r.body.count === 5 && !r.body.venues.find((v) => v.id === shaanId));
   r = await call('GET', '/api/venues?search=gulshan', ali);
   check('search text', r.body.count === 4, r.body.venues.map((v) => v.name));
+  r = await call('GET', '/api/venues?page=1&limit=4', ali);
+  check('page 1 of venues (4, more to come)', r.body.count === 4 && r.body.meta.hasNext === true && r.body.meta.total === 6, r.body.meta);
+  r = await call('GET', '/api/venues?page=2&limit=4', ali);
+  check('page 2 of venues (2, last page)', r.body.count === 2 && r.body.meta.hasNext === false, r.body.meta);
   r = await call('GET', '/api/venues?date=2026-13-01', ali);
   check('bad date 400', r.status === 400);
   r = await call('GET', '/api/venues/' + shaanId, ali);
@@ -165,6 +177,8 @@ function day(n) {
   check('save', r.status === 201 && r.body.isFavourite === true);
   r = await call('POST', '/api/favourites/' + alNoorId, ali);
   check('unsave', r.status === 200 && r.body.isFavourite === false);
+  r = await call('GET', '/api/favourites?type=Ballroom', ali);
+  check('saved venues by type', r.status === 200 && r.body.venues.every((v) => v.type === 'Ballroom'), r.body.venues && r.body.venues.map((v) => v.type));
   r = await call('GET', '/api/favourites', imran);
   check('manager cannot use favourites', r.status === 403);
 
@@ -183,8 +197,12 @@ function day(n) {
   const b1042 = r.body.bookings.find((b) => b.venueName === 'Shaan Banquet Hall');
   const royalBookingId = r.body.bookings.find((b) => b.venueName === 'Royal Palm Banquet').id;
   check('booking shape', b1042.offers.length === 2 && b1042.offers[1].byManager === true && b1042.isCustomerTurn && b1042.canAccept && b1042.latestOffer === 280000 && b1042.advance === 70000 && b1042.code.startsWith('HM-'), b1042);
+  check('booking chip counts', r.body.counts.All === 4 && r.body.counts.Completed === 1 && r.body.meta.hasNext === false, r.body.counts);
   r = await call('GET', '/api/bookings?status=Completed', ali);
   check('filter status', r.body.count === 1 && r.body.bookings[0].canReview === true && r.body.bookings[0].isReviewed === false);
+  check('counts stay for every chip', r.body.counts.All === 4, r.body.counts);
+  r = await call('GET', '/api/bookings?page=1&limit=1', imran);
+  check('bookings page of 1', r.body.count === 1 && r.body.meta.total === 7 && r.body.meta.hasNext === true, r.body.meta);
   r = await call('GET', '/api/bookings?status=Nope', ali);
   check('bad status 400', r.status === 400);
   r = await call('GET', '/api/bookings', imran);
@@ -193,6 +211,8 @@ function day(n) {
   check('other customer cannot see', r.status === 404);
   r = await call('GET', '/api/bookings/' + royalBookingId, imran);
   check('manager cannot see other venue booking', r.status === 404);
+  r = await call('GET', '/api/bookings/' + b1042.id, ali);
+  check('booking detail has manager name', r.status === 200 && r.body.booking.managerName === 'Imran Siddiqui', r.body.booking && r.body.booking.managerName);
 
   console.log('\n# Viva demo: Ali accepts Shaan counter and pays');
   r = await call('POST', `/api/bookings/${b1042.id}/offer`, imran, { amount: 290000 });
@@ -281,6 +301,11 @@ function day(n) {
   check('chat shape', c1.messages.length === 3 && c1.unreadForCustomer === 1 && c1.managerName === 'Imran Siddiqui' && c1.lastText.startsWith('Sure'), c1);
   r = await call('GET', '/api/chats', imran);
   check('imran has 3 chats', r.body.count === 3, r.body.chats.map((c) => c.customerName));
+  check('chats carry their booking code', r.body.chats.every((c) => !c.bookingId || String(c.bookingCode).startsWith('HM-')), r.body.chats.map((c) => c.bookingCode));
+  r = await call('GET', '/api/chats?search=shaan', ali);
+  check('chat search by venue name', r.body.count >= 1 && r.body.chats.every((c) => c.venueName === 'Shaan Banquet Hall'), r.body.chats && r.body.chats.map((c) => c.venueName));
+  r = await call('GET', '/api/chats?page=2&limit=2', imran);
+  check('chats page 2 (1 left)', r.body.count === 1 && r.body.meta.hasNext === false, r.body.meta);
   r = await call('GET', `/api/chats/${c1.id}`, ali);
   check('open chat marks read', r.status === 200 && r.body.chat.unreadForCustomer === 0);
   r = await call('POST', `/api/chats/${c1.id}/messages`, ali, { text: '  ' });
@@ -308,6 +333,7 @@ function day(n) {
   const titles = r.body.notifications.map((n) => n.title);
   check('imran got new notifications', titles.includes('Advance received') && titles.includes('New booking request') && titles.includes('New review') === true && titles.includes('New message from Ali Raza'), titles.slice(0, 8));
   const unreadBefore = r.body.unreadCount;
+  check('notifications have meta', typeof r.body.meta.hasNext === 'boolean', r.body.meta);
   const first = r.body.notifications[0];
   r = await call('PATCH', `/api/notifications/${first.id}/read`, imran);
   check('mark one read', r.status === 200 && r.body.notification.isUnread === false);
@@ -326,16 +352,45 @@ function day(n) {
   console.log('\n# Manager venue setup (new manager)');
   r = await call('GET', '/api/manager/venue', nm);
   check('new venue not live', r.status === 200 && r.body.venue.isLive === false && r.body.venue.minGuests === 100 && r.body.features.includes('Marquee'), r.body);
-  r = await call('PUT', '/api/manager/venue', nm, { name: 'Test Lawn', area: 'Mars', rent: 100000, minGuests: 100, maxGuests: 300 });
+  // A form that passes every check. Each test below changes one field.
+  const lawn = {
+    name: 'Test Lawn',
+    area: 'DHA',
+    address: 'Phase 6, DHA, Karachi',
+    rent: 150000,
+    minGuests: 100,
+    maxGuests: 300,
+    about: 'A green lawn with a marquee and lights for night events.',
+    latitude: 24.8125,
+    longitude: 67.0611,
+    locationAddress: 'Phase 6, DHA, Karachi',
+  };
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, area: 'Mars' });
   check('bad area', r.status === 400);
-  r = await call('PUT', '/api/manager/venue', nm, { name: 'Test Lawn', area: 'DHA', rent: 100000, minGuests: 300, maxGuests: 100 });
-  check('min > max', r.status === 400);
-  r = await call('PUT', '/api/manager/venue', nm, { name: 'Test Lawn', area: 'DHA', rent: 100000, minGuests: 100, maxGuests: 300, features: ['Valet'] });
-  check('wrong feature for type', r.status === 400 && r.body.message.includes('Outdoor'));
-  r = await call('PUT', '/api/manager/venue', nm, { name: 'Test Lawn', area: 'DHA', address: 'Phase 6', rent: '1,50,000', minGuests: 100, maxGuests: 300 });
-  check('rent with commas rejected', r.status === 400);
-  r = await call('PUT', '/api/manager/venue', nm, { name: 'Test Lawn', area: 'DHA', address: 'Phase 6', rent: 150000, minGuests: 100, maxGuests: 300, about: 'Nice lawn', features: ['Marquee', 'Lighting'] });
-  check('save details (no photo -> not live)', r.status === 200 && r.body.venue.isLive === false && r.body.message.includes('photo'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, address: '' });
+  check('address required', r.status === 400 && r.body.message.includes('address'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, address: 'Phase 6' });
+  check('address too short', r.status === 400 && r.body.message.includes('address'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, latitude: undefined, longitude: undefined });
+  check('location required', r.status === 400 && r.body.message.includes('location'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, latitude: '24.81', longitude: '67.06' });
+  check('location must be numbers', r.status === 400 && r.body.message.includes('location'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, latitude: 31.5204, longitude: 74.3587 });
+  check('location outside Karachi', r.status === 400 && r.body.message.includes('Karachi'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, minGuests: 300, maxGuests: 100 });
+  check('min > max', r.status === 400 && r.body.message.includes('guests'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, about: '' });
+  check('about required', r.status === 400 && r.body.message.includes('at least'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, about: 'Nice lawn' });
+  check('about too short', r.status === 400 && r.body.message.includes('at least'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, features: ['Valet'] });
+  check('wrong feature for type', r.status === 400 && r.body.message.includes('Outdoor'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, rent: '1,50,000' });
+  check('rent with commas rejected', r.status === 400 && r.body.message.includes('rent'), r.body.message);
+  r = await call('PUT', '/api/manager/venue', nm, { ...lawn, features: ['Marquee', 'Lighting'] });
+  check('save details (no photo -> not live)', r.status === 200 && r.body.venue.isLive === false && r.body.message.includes('photo') && r.body.venue.address === lawn.address && r.body.venue.latitude === lawn.latitude && r.body.venue.longitude === lawn.longitude && r.body.venue.locationAddress === lawn.locationAddress, r.body.message);
+  r = await call('GET', `/api/venues/${shaanId}`, ali);
+  check('other venues keep their own location', r.body.venue.latitude === shaan.latitude && r.body.venue.longitude === shaan.longitude && r.body.venue.latitude !== lawn.latitude, r.body.venue);
   form = new FormData();
   form.append('files', new Blob([png], { type: 'image/jpeg' }), 'a.jpg');
   form.append('files', new Blob([png], { type: 'image/jpeg' }), 'b.jpg');

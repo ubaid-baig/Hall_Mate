@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/manager/requests_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/widgets/manager/request_card.dart';
 
@@ -38,7 +38,7 @@ class RequestsScreen extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
               child: Text(
-                'Offers expire if you don\'t reply within 24 hours.',
+                'Reply quickly so customers can book with you.',
                 style: AppTextStyles.bodyMedium(color: colors.textSecondary),
               ),
             ),
@@ -125,7 +125,12 @@ class RequestsScreen extends StatelessWidget {
             Expanded(
               // Obx: the list changes when a chip is tapped
               child: Obx(() {
-                final List<BookingModel> list = controller.filteredBookings();
+                final List<BookingModel> list = controller.bookings;
+
+                // Pehli baar load ho rahi hai -> loader
+                if (controller.isLoading.value && list.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
                 if (list.isEmpty) {
                   return Padding(
@@ -138,9 +143,12 @@ class RequestsScreen extends StatelessWidget {
                 }
 
                 return SingleChildScrollView(
+                // Neeche pohanchne par agla page (controller ka listener)
+                controller: controller.scrollController,
                 child: Column(
                   // One card for every request
-                  children: list.map((booking) {
+                  children: [
+                  ...list.map((booking) {
                     return Padding(
                       padding: EdgeInsets.only(
                         left: sw * 0.05,
@@ -160,7 +168,14 @@ class RequestsScreen extends StatelessWidget {
                         },
                       ),
                     );
-                  }).toList(),
+                  }),
+                  // Agla page aa raha hai
+                  if (controller.isLoading.value)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ],
                 ),
                 );
               }),

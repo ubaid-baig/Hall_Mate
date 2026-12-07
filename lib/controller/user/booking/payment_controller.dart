@@ -1,11 +1,38 @@
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/view/user/booking/booking_confirmed_screen.dart';
 
 class PaymentController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
+  final ApiController api = ApiController();
+  final String bookingId;
+
+  PaymentController(this.bookingId);
+
+  Rx<BookingModel> booking = BookingModel.empty('').obs;
+  RxBool isLoading = true.obs;
+
+  @override
+  void onInit() {
+    loadBooking();
+    super.onInit();
+  }
+
+  // GET /api/bookings/:id -> advance, balance yahin se
+  Future<void> loadBooking() async {
+    isLoading.value = true;
+    var response = await api.get(
+      url: '${ApiConstants.bookingsApi}/$bookingId',
+      isToken: true,
+    );
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      booking.value = BookingModel.fromJson(json['booking']);
+    }
+    isLoading.value = false;
+  }
 
   RxInt selectedMethodIndex = 0.obs;
 
@@ -41,9 +68,8 @@ class PaymentController extends GetxController {
     return '${booking.venueName} · ${AppFormat.shortDate(booking.eventDate)}';
   }
 
-  // Sends the payment to the server.
-  // The booking becomes Confirmed for BOTH sides,
-  // and the manager gets an "Advance received" notification.
+  // POST /api/bookings/:id/pay {paymentMethod}
+  // Booking dono taraf Confirmed, manager ko "Advance received" notification
   RxBool isPaying = false.obs;
 
   Future<void> pay(BookingModel booking) async {
@@ -53,11 +79,18 @@ class PaymentController extends GetxController {
     final String method = methods[selectedMethodIndex.value]['title']!;
 
     isPaying.value = true;
-    final bool isDone = await data.payAdvance(booking, method);
+    var response = await api.post(
+      url: '${ApiConstants.bookingsApi}/${booking.id}/pay',
+      isToken: true,
+      body: {'paymentMethod': method},
+    );
     isPaying.value = false;
 
-    if (isDone) {
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 200) {
       Get.off(() => BookingConfirmedScreen(bookingId: booking.id));
+    } else {
+      Get.snackbar('Payment', '${json['message']}');
     }
   }
 }

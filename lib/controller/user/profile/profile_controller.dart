@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:get/get.dart';
 import 'package:hall_mate/controller/shared/auth_controller.dart';
 import 'package:hall_mate/controller/shared/nav_controller.dart';
@@ -29,17 +27,16 @@ class ProfileController extends GetxController {
     return auth.userRole();
   }
 
-  // The photo taken with the camera (null = show the initials)
-  Rxn<File> pickedImage = Rxn<File>();
+  String photoLink() {
+    return auth.photoLink();
+  }
 
-  Future<void> openCamera() async {
-    ImagePicker picker = ImagePicker();
-    XFile? image = await picker.pickImage(
-      source: ImageSource.camera,
-    );
-    if (image != null) {
-      pickedImage.value = File(image.path);
-    }
+  bool isUploading() {
+    return auth.isPhotoUploading.value;
+  }
+
+  void changePhoto(ImageSource source) {
+    auth.changePhoto(source);
   }
 
   void openBookingsTab() {
@@ -47,7 +44,6 @@ class ProfileController extends GetxController {
   }
 
   void logOut() {
-    pickedImage.value = null;
     auth.logOut();
   }
 }

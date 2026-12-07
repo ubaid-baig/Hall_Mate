@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/shared/nav_controller.dart';
+import 'package:hall_mate/controller/user/venue/favourite_controller.dart';
 import 'package:hall_mate/view/user/booking/booking_screen.dart';
 import 'package:hall_mate/view/user/chat/chat_screen.dart';
 import 'package:hall_mate/view/user/home/home_screen.dart';
@@ -10,26 +11,33 @@ import 'package:hall_mate/view/user/profile/profile_screen.dart';
 import 'package:hall_mate/view/user/venue/search_screen.dart';
 
 class NavBarWidget extends StatelessWidget {
-  const NavBarWidget({super.key});
+  NavBarWidget({super.key});
+
+  // The customer's controllers are made when this screen is made.
+  // On logout this screen closes, so they are removed too.
+  final NavController navController = Get.put(NavController());
+  // The hearts: Home, Search, Venue detail, Saved venues and Profile use Get.find
+  final FavouriteController favController = Get.put(FavouriteController());
+
+  // The 5 tabs. Made once, together with this screen, so each tab keeps
+  // its own controller (Home and Search make theirs as fields).
+  final List<Widget> screenList = [
+    HomeScreen(),
+    SearchScreen(),
+    const BookingScreen(),
+    const ChatScreen(),
+    const ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final NavController navController = Get.find<NavController>();
-
-    final List<Widget> screenList = [
-      const HomeScreen(),
-      const SearchScreen(),
-      const BookingScreen(),
-      const ChatScreen(),
-      const ProfileScreen(),
-    ];
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
       body: Obx(() => screenList[navController.currentIndex.value]),
       bottomNavigationBar: Obx(
-        () => BottomNavigationBar(
+            () => BottomNavigationBar(
           currentIndex: navController.currentIndex.value,
           onTap: navController.changeIndex,
           type: BottomNavigationBarType.shifting,

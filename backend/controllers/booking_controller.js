@@ -1,5 +1,6 @@
-const { Booking, Venue, Review } = require('../models');
+const { Booking, Venue, Review, User } = require('../models');
 const { bookingToJson } = require('../utils/formatters');
+const { readPage, pageMeta } = require('../utils/paging');
 const { toPositiveInt, isValidId } = require('../utils/validators');
 const { today, isValidDate, shortDate, monthYear } = require('../utils/date_helper');
 const { rupees, advanceOf, balanceOf } = require('../utils/money');
@@ -54,12 +55,20 @@ function isMyTurn(booking, user) {
   return latestOfferOf(booking).byManager !== iAmManager;
 }
 
+// One booking for the detail screens: the normal booking + the manager's name
+async function detailJson(booking, user) {
+  const json = bookingToJson(booking, user);
+  const manager = booking.venue ? await User.findById(booking.venue.manager).select('name') : null;
+  json.managerName = manager ? manager.name : '';
+  return json;
+}
+
 // Sends the booking back as JSON, read fresh from the database
 async function sendBooking(res, bookingId, user, message, statusCode) {
   const booking = await withDetails(Booking.findById(bookingId));
   res.status(statusCode || 200).json({
     message: message,
-    booking: bookingToJson(booking, user),
+    booking: await detailJson(booking, user),
   });
 }
 
@@ -133,11 +142,13 @@ async function createBooking(req, res) {
     { bookingId: booking._id }
   );
 
-  await sendBooking(res, booking._id, req.user, 'Request sent. The manager will reply within 24 hours', 201);
+  await sendBooking(res, booking._id, req.user, 'Request sent. You will get a notification when the manager replies', 201);
 }
 
-// GET /api/bookings?status=Requested
+// GET /api/bookings?status=Requested&page=1&limit=10
+// "counts" = how many bookings each status chip has (for the chip numbers)
 async function getMyBookings(req, res) {
+  const { page, limit, skip } = readPage(req.query);
   const filter = {};
 
   if (req.user.role === 'customer') {
@@ -145,9 +156,16 @@ async function getMyBookings(req, res) {
   } else {
     const venue = await Venue.findOne({ manager: req.user._id }).select('_id');
     if (!venue) {
-      return res.json({ count: 0, bookings: [] });
+      return res.json({ count: 0, bookings: [], counts: { All: 0 }, meta: pageMeta(page, limit, 0) });
     }
     filter.venue = venue._id;
+  }
+
+  // Chip numbers: count every status before the status filter is added
+  const allStatuses = await Booking.find(filter).select('status');
+  const counts = { All: allStatuses.length };
+  for (const status of BOOKING_STATUSES) {
+    counts[status] = allStatuses.filter((booking) => booking.status === status).length;
   }
 
   if (req.query.status && req.query.status !== 'All') {
@@ -157,11 +175,14 @@ async function getMyBookings(req, res) {
     filter.status = req.query.status;
   }
 
-  const bookings = await withDetails(Booking.find(filter)).sort({ createdAt: -1 });
+  const total = await Booking.countDocuments(filter);
+  const bookings = await withDetails(Booking.find(filter)).sort({ createdAt: -1 }).skip(skip).limit(limit);
 
   res.json({
     count: bookings.length,
     bookings: bookings.map((booking) => bookingToJson(booking, req.user)),
+    counts: counts,
+    meta: pageMeta(page, limit, total),
   });
 }
 
@@ -171,7 +192,7 @@ async function getBookingDetails(req, res) {
   if (!booking) {
     return res.status(404).json({ message: 'Booking not found' });
   }
-  res.json({ booking: bookingToJson(booking, req.user) });
+  res.json({ booking: await detailJson(booking, req.user) });
 }
 
 // POST /api/bookings/:id/offer  (either side sends a new price)

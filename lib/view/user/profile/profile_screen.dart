@@ -3,11 +3,12 @@ import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/shared/theme_controller.dart';
-import 'package:hall_mate/controller/user/home/notifications_controller.dart';
+import 'package:hall_mate/controller/user/home/home_controller.dart';
 import 'package:hall_mate/controller/user/profile/profile_controller.dart';
 import 'package:hall_mate/controller/user/venue/favourite_controller.dart';
-import 'package:hall_mate/view/user/home/notifications_screen.dart';
 import 'package:hall_mate/view/user/venue/favourite_screen.dart';
+import 'package:hall_mate/widgets/common/photo_source_sheet.dart';
+import 'package:hall_mate/widgets/common/profile_avatar.dart';
 import 'package:hall_mate/widgets/common/profile_row.dart';
 
 // Profile tab (customer). The manager has her own Profile screen.
@@ -22,9 +23,8 @@ class ProfileScreen extends StatelessWidget {
     final ProfileController controller = Get.put(ProfileController());
     final ThemeController themeController = Get.find<ThemeController>();
     final FavouriteController favController = Get.find<FavouriteController>();
-    final NotificationsController notificationsController = Get.put(
-      NotificationsController(),
-    );
+    // Home ka controller: wahi unread number rakhta hai (API se)
+    final HomeController homeController = Get.put(HomeController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
@@ -54,24 +54,17 @@ class ProfileScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Obx: the photo shows after it is taken
                       Obx(
-                        () => controller.pickedImage.value != null
-                            ? CircleAvatar(
-                                radius: 36,
-                                backgroundImage:
-                                    FileImage(controller.pickedImage.value!),
-                              )
-                            : CircleAvatar(
-                                radius: 36,
-                                backgroundColor: colors.photoMarigold,
-                                child: Text(
-                                  controller.initials(),
-                                  style: AppTextStyles.titleLarge(
-                                    color: colors.photoMarigoldInk,
-                                  ),
-                                ),
-                              ),
+                        () => ProfileAvatar(
+                          photoLink: controller.photoLink(),
+                          initials: controller.initials(),
+                          isUploading: controller.isUploading(),
+                          circleColor: colors.photoMarigold,
+                          initialsColor: colors.photoMarigoldInk,
+                          onTap: () {
+                            PhotoSourceSheet.show(context, controller.changePhoto);
+                          },
+                        ),
                       ),
                       SizedBox(height: sh * 0.012),
                       Text(controller.name(), style: AppTextStyles.h2()),
@@ -113,8 +106,9 @@ class ProfileScreen extends StatelessWidget {
                       SizedBox(
                         height: 44,
                         child: ElevatedButton(
-                          // Opens the camera to take a profile photo
-                          onPressed: controller.openCamera,
+                          onPressed: () {
+                            PhotoSourceSheet.show(context, controller.changePhoto);
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: colors.bgSurface,
                             foregroundColor: colors.textPrimary,
@@ -177,6 +171,8 @@ class ProfileScreen extends StatelessWidget {
                           title: 'Saved venues',
                           subtitle: favController.countText(),
                           onTap: () {
+                            // Saved screen se pehle taaza list API se (chip "All")
+                            Get.find<FavouriteController>().selectFilter(0);
                             Get.to(() => const FavouriteScreen());
                           },
                         ),
@@ -186,10 +182,10 @@ class ProfileScreen extends StatelessWidget {
                         () => ProfileRow(
                           icon: Icons.notifications_none_rounded,
                           title: 'Notifications',
-                          subtitle: notificationsController.unreadText(),
+                          subtitle: homeController.unreadText(),
                           showDivider: false,
                           onTap: () {
-                            Get.to(() => const NotificationsScreen());
+                            homeController.openNotifications();
                           },
                         ),
                       ),

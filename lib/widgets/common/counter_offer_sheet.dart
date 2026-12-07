@@ -2,28 +2,34 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/shared/counter_offer_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/widgets/common/action_button.dart';
 
 // "Make a counter offer" bottom sheet.
 // The customer opens it from Booking detail, the manager from Request detail.
 class CounterOfferSheet extends StatelessWidget {
-  final String bookingId;
+  final BookingModel booking;
   final bool isManager; // true = the manager is sending the offer
+  // Offer jaane ke baad server ki nayi booking yahan jaati hai
+  final void Function(BookingModel updated) onSent;
 
   const CounterOfferSheet({
     super.key,
-    required this.bookingId,
+    required this.booking,
     required this.isManager,
+    required this.onSent,
   });
 
   // Opens the sheet. The price field starts with their latest offer.
-  static void show(BuildContext context, String bookingId, bool isManager) {
-    final AppDataController data = Get.find<AppDataController>();
+  static void show(
+    BuildContext context,
+    BookingModel booking,
+    bool isManager,
+    void Function(BookingModel updated) onSent,
+  ) {
     final CounterOfferController controller = Get.put(CounterOfferController());
-    controller.start(data.bookingById(bookingId));
+    controller.start(booking);
 
     final colors = AppColors.of(context);
     showModalBottomSheet(
@@ -37,7 +43,11 @@ class CounterOfferSheet extends StatelessWidget {
         ),
       ),
       builder: (context) {
-        return CounterOfferSheet(bookingId: bookingId, isManager: isManager);
+        return CounterOfferSheet(
+          booking: booking,
+          isManager: isManager,
+          onSent: onSent,
+        );
       },
     );
   }
@@ -46,9 +56,7 @@ class CounterOfferSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final AppDataController data = Get.find<AppDataController>();
     final CounterOfferController controller = Get.find<CounterOfferController>();
-    final BookingModel booking = data.bookingById(bookingId);
 
     return SafeArea(
       child: Padding(
@@ -144,11 +152,6 @@ class CounterOfferSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Unanswered offers expire after 24 hours.',
-              style: AppTextStyles.caption(color: colors.textMuted),
-            ),
             const SizedBox(height: 18),
 
             // ── Buttons ──
@@ -176,14 +179,15 @@ class CounterOfferSheet extends StatelessWidget {
                     textColor: colors.textOnPrimary,
                     // Sends the offer to the server, then closes the sheet
                     onTap: () async {
-                      final bool isSent = await controller.send(booking, isManager);
-                      if (isSent && context.mounted) {
+                      final BookingModel? updated = await controller.send(booking);
+                      if (updated != null && context.mounted) {
                         Navigator.pop(context);
+                        onSent(updated); // detail screen nayi booking dikhaye
                         Get.snackbar(
                           'Counter offer sent',
                           isManager
-                              ? 'The customer has 24 hours to reply'
-                              : 'The venue has 24 hours to reply',
+                              ? 'The customer can see your new price now'
+                              : 'The venue can see your new price now',
                         );
                       }
                     },

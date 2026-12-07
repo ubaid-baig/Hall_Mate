@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 
 // Used by the "Make a counter offer" sheet.
 // The same sheet opens for the customer and for the manager,
 // only "byManager" is different.
 class CounterOfferController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
+  final ApiController api = ApiController();
 
   TextEditingController priceController = TextEditingController();
 
@@ -41,26 +42,36 @@ class CounterOfferController extends GetxController {
         '${AppFormat.rupees(BookingModel.advanceOf(price.value))}';
   }
 
-  // Returns true if the offer was sent (then the sheet closes)
   RxBool isSending = false.obs;
 
-  // true = the offer reached the server (the sheet can close)
-  Future<bool> send(BookingModel booking, bool byManager) async {
+  // POST /api/bookings/:id/offer {amount}
+  // Server ki nayi booking wapas karta hai (null = nahi gaya)
+  Future<BookingModel?> send(BookingModel booking) async {
     if (price.value <= 0) {
       Get.snackbar('Price missing', 'Please enter your price');
-      return false;
+      return null;
     }
     if (price.value == booking.latestOffer().amount) {
       Get.snackbar('Same price', 'To agree to this price, tap Accept instead');
-      return false;
+      return null;
     }
     if (isSending.value) {
-      return false;
+      return null;
     }
 
     isSending.value = true;
-    final bool isSent = await data.sendOffer(booking, price.value, byManager);
+    var response = await api.post(
+      url: '${ApiConstants.bookingsApi}/${booking.id}/offer',
+      isToken: true,
+      body: {'amount': price.value},
+    );
     isSending.value = false;
-    return isSent;
+
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 200) {
+      return BookingModel.fromJson(json['booking']);
+    }
+    Get.snackbar('Not sent', '${json['message']}');
+    return null;
   }
 }

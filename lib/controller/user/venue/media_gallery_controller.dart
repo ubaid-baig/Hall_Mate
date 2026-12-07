@@ -1,10 +1,38 @@
 import 'package:get/get.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 
 class MediaGalleryController extends GetxController {
+  final ApiController api = ApiController();
+  final String venueId;
+
   // startTab: 0 = open on Photos, 1 = open on Videos
-  MediaGalleryController({int startTab = 0}) {
+  MediaGalleryController({required this.venueId, int startTab = 0}) {
     selectedTabIndex.value = startTab;
+  }
+
+  Rx<VenueModel> venue = VenueModel.empty('').obs;
+  RxBool isLoading = true.obs;
+
+  @override
+  void onInit() {
+    loadVenue();
+    super.onInit();
+  }
+
+  // GET /api/venues/:id -> is ki saari photos aur videos
+  Future<void> loadVenue() async {
+    isLoading.value = true;
+    var response = await api.get(
+      url: '${ApiConstants.venuesApi}/$venueId',
+      isToken: true,
+    );
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      venue.value = VenueModel.fromJson(json['venue']);
+    }
+    isLoading.value = false;
   }
 
   // Which tab is selected: 0 = Photos, 1 = Videos

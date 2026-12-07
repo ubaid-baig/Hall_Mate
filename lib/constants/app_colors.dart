@@ -54,6 +54,9 @@ class AppColors {
   final Color photoSlate;
   final Color photoSlateInk;
 
+  final Color mapRoute;
+  final Color mapUserDot;
+
   const AppColors({
     required this.primary,
     required this.primarySoft,
@@ -92,6 +95,8 @@ class AppColors {
     required this.photoMarigoldInk,
     required this.photoSlate,
     required this.photoSlateInk,
+    required this.mapRoute,
+    required this.mapUserDot,
   });
 
   // ════════════════════════════════════════════════════════════
@@ -143,6 +148,8 @@ class AppColors {
     photoMarigoldInk: Color(0xFF5C3D00),
     photoSlate: Color(0xFFD9E1EC),
     photoSlateInk: Color(0xFF2F3E52),
+    mapRoute: Color(0xFF1A73E8),
+    mapUserDot: Color(0xFF1A73E8),
   );
 
   // ════════════════════════════════════════════════════════════
@@ -194,6 +201,8 @@ class AppColors {
     photoMarigoldInk: Color(0xFFF0D3A3),
     photoSlate: Color(0xFF303E52),
     photoSlateInk: Color(0xFFC6D6EF),
+    mapRoute: Color(0xFF4C8DF6),
+    mapUserDot: Color(0xFF4C8DF6),
   );
 
   /// Gives the light set or the dark set depending on the current theme.

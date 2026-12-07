@@ -1,18 +1,24 @@
 const { Notification } = require('../models');
 const { notificationToJson } = require('../utils/formatters');
 const { isValidId } = require('../utils/validators');
+const { readPage, pageMeta } = require('../utils/paging');
 
-// GET /api/notifications  (newest first)
+// GET /api/notifications?page=1&limit=10  (newest first)
 async function getNotifications(req, res) {
+  const { page, limit, skip } = readPage(req.query);
+
+  const total = await Notification.countDocuments({ user: req.user._id });
   const notifications = await Notification.find({ user: req.user._id })
     .sort({ createdAt: -1, _id: -1 })
-    .limit(100);
+    .skip(skip)
+    .limit(limit);
 
   const unreadCount = await Notification.countDocuments({ user: req.user._id, isUnread: true });
 
   res.json({
     unreadCount: unreadCount,
     notifications: notifications.map(notificationToJson),
+    meta: pageMeta(page, limit, total),
   });
 }
 

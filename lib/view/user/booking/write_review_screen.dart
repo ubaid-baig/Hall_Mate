@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/widgets/common/action_button.dart';
 import 'package:hall_mate/widgets/common/media_box.dart';
 import 'package:hall_mate/widgets/common/star_row.dart';
@@ -20,14 +19,22 @@ class WriteReviewScreen extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final WriteReviewController controller = Get.put(WriteReviewController());
-    final AppDataController data = Get.find<AppDataController>();
-    final BookingModel booking = data.bookingById(bookingId);
+    final WriteReviewController controller = Get.put(
+      WriteReviewController(bookingId),
+      tag: bookingId,
+    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
-        child: Column(
+        // Obx: API se data aane tak loader, phir screen
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final BookingModel booking = controller.booking.value;
+
+          return Column(
           children: [
             // ── Top bar ──
             Padding(
@@ -88,9 +95,7 @@ class WriteReviewScreen extends StatelessWidget {
                           child: Row(
                             children: [
                               MediaBox(
-                                media: data
-                                    .venueById(booking.venueId)
-                                    .coverOrPlaceholder(),
+                                media: booking.venueCover(), // venue ki photo booking ke saath aati hai
                                 width: 52,
                                 height: 52,
                                 showLabel: false,
@@ -246,7 +251,8 @@ class WriteReviewScreen extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }

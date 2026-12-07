@@ -29,6 +29,9 @@ class ChatModel {
   String managerName;
   String customerName;
   String? bookingId; // the booking this chat is about (can be null)
+  String bookingCode; // 'HM-1042'
+  DateTime? bookingDate;
+  String bookingStatus;
   List<MessageModel> messages;
   int unreadForCustomer;
   int unreadForManager;
@@ -42,6 +45,9 @@ class ChatModel {
     required this.customerName,
     required this.messages,
     this.bookingId,
+    this.bookingCode = '',
+    this.bookingDate,
+    this.bookingStatus = '',
     this.unreadForCustomer = 0,
     this.unreadForManager = 0,
   });
@@ -60,6 +66,9 @@ class ChatModel {
       managerName: json['managerName'] ?? '',
       customerName: json['customerName'] ?? '',
       bookingId: json['bookingId'],
+      bookingCode: json['bookingCode'] ?? '',
+      bookingDate: json['bookingDate'] == null ? null : DateTime.parse(json['bookingDate']),
+      bookingStatus: json['bookingStatus'] ?? '',
       messages: messageList,
       unreadForCustomer: json['unreadForCustomer'] ?? 0,
       unreadForManager: json['unreadForManager'] ?? 0,

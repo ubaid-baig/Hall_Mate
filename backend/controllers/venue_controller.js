@@ -3,11 +3,13 @@ const { toPositiveInt, isValidId, escapeRegex } = require('../utils/validators')
 const { isValidDate } = require('../utils/date_helper');
 const { DATE_TAKEN_STATUSES } = require('../utils/options');
 const { venuesToJson, venueToFullJson } = require('../utils/venue_helpers');
+const { readPage, pageMeta } = require('../utils/paging');
 
-// GET /api/venues
+// GET /api/venues?page=1&limit=10
 // Every filter is optional: search, type, area, date, guests, maxRent, features, sort
 async function searchVenues(req, res) {
   const { search, type, area, date, guests, maxRent, features, sort } = req.query;
+  const { page, limit, skip } = readPage(req.query);
 
   const filter = { isLive: true };
 
@@ -63,10 +65,11 @@ async function searchVenues(req, res) {
     order = { createdAt: -1 };
   }
 
-  const venues = await Venue.find(filter).sort(order);
+  const total = await Venue.countDocuments(filter);
+  const venues = await Venue.find(filter).sort(order).skip(skip).limit(limit);
   const list = await venuesToJson(venues, req.user);
 
-  res.json({ count: list.length, venues: list });
+  res.json({ count: list.length, venues: list, meta: pageMeta(page, limit, total) });
 }
 
 // GET /api/venues/:id

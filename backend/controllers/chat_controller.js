@@ -1,6 +1,7 @@
-const { Chat, Message, Booking } = require('../models');
+const { Chat, Message, Booking, Venue, User } = require('../models');
 const { chatToJson } = require('../utils/formatters');
-const { isFilled, isValidId } = require('../utils/validators');
+const { readPage, pageMeta } = require('../utils/paging');
+const { isFilled, isValidId, escapeRegex } = require('../utils/validators');
 const { MESSAGE_MAX_LENGTH } = require('../utils/options');
 const notify = require('../utils/notify');
 
@@ -9,7 +10,8 @@ function withDetails(query) {
   return query
     .populate('venue', 'name coverUrl')
     .populate('customer', 'name')
-    .populate('manager', 'name');
+    .populate('manager', 'name')
+    .populate('booking', 'number eventDate status');
 }
 
 // Finds a chat that belongs to this user
@@ -45,11 +47,25 @@ async function sendChat(res, chat, message, statusCode) {
   res.status(statusCode || 200).json({ message: message, chat: chatToJson(chat, messages) });
 }
 
-// GET /api/chats  (newest chat first)
+// GET /api/chats?search=shaan&page=1&limit=10  (newest chat first)
+// search = the venue's name (customer) or the customer's name (manager)
 async function getMyChats(req, res) {
+  const { page, limit, skip } = readPage(req.query);
   const filter = req.user.role === 'manager' ? { manager: req.user._id } : { customer: req.user._id };
 
-  const chats = await withDetails(Chat.find(filter)).sort({ lastMessageAt: -1, _id: -1 });
+  if (req.query.search && req.query.search.trim() !== '') {
+    const pattern = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
+    if (req.user.role === 'manager') {
+      const people = await User.find({ name: pattern }).select('_id');
+      filter.customer = { $in: people.map((person) => person._id) };
+    } else {
+      const venues = await Venue.find({ name: pattern }).select('_id');
+      filter.venue = { $in: venues.map((venue) => venue._id) };
+    }
+  }
+
+  const total = await Chat.countDocuments(filter);
+  const chats = await withDetails(Chat.find(filter)).sort({ lastMessageAt: -1, _id: -1 }).skip(skip).limit(limit);
 
   const chatIds = chats.map((chat) => chat._id);
   const messages = await Message.find({ chat: { $in: chatIds } }).sort({ createdAt: 1, _id: 1 });
@@ -58,7 +74,7 @@ async function getMyChats(req, res) {
     chatToJson(chat, messages.filter((message) => String(message.chat) === String(chat._id)))
   );
 
-  res.json({ count: list.length, chats: list });
+  res.json({ count: list.length, chats: list, meta: pageMeta(page, limit, total) });
 }
 
 // POST /api/chats  { bookingId }

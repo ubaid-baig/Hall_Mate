@@ -1,81 +1,169 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/controller/shared/nav_controller.dart';
 import 'package:hall_mate/controller/user/venue/filters_controller.dart';
-import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
+import 'package:hall_mate/model/venue_model.dart';
 
 class VenueSearchController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
-  FiltersController filters = Get.put(FiltersController());
+  final ApiController api = ApiController();
+  // Made by SearchScreen just before this controller, so we only find it
+  FiltersController filters = Get.find<FiltersController>();
 
-  RxString searchText = ''.obs;
+  RxList<VenueModel> venues = <VenueModel>[].obs;
+  RxBool isLoading = false.obs;
+  RxInt totalFound = 0.obs; // server ka meta.total
 
+  // Page by page (weather app jaisa)
+  int page = 1;
+  bool hasNext = true;
+  int callNumber = 0; // har API call ka number (purane jawab pehchanne ke liye)
+  ScrollController scrollController = ScrollController();
+
+  // The search field's text. The field shows it, so what the user sees
+  // and what the list is searching for are always the same.
+  TextEditingController searchTextController = TextEditingController();
+
+  // Search ka timer: har letter par API nahi, rukne ke baad
+  Timer? searchTimer;
+  String searchText = '';
+
+  @override
+  void onInit() {
+    scrollController.addListener(() {
+      if (!scrollController.hasClients) return;
+      if (scrollController.position.extentAfter < 150 && hasNext) {
+        loadVenues();
+      }
+    });
+    loadVenues(reset: true);
+    super.onInit();
+  }
+
+  // Har letter par chalta hai. Purana timer cancel, naya 1.5 sec ka.
+  // User 1.5 sec ruk gaya -> tab API call.
   void updateSearch(String text) {
-    searchText.value = text;
+    searchText = text;
+    searchTimer?.cancel();
+    searchTimer = Timer(const Duration(milliseconds: 1500), () {
+      loadVenues(reset: true);
+    });
   }
 
-  // true if the venue passes ALL the checks
-  bool matches(VenueModel venue) {
-    // 1. Typed text: in the name or the area
-    final String typed = searchText.value.trim().toLowerCase();
-    if (typed.isNotEmpty) {
-      final String name = venue.name.toLowerCase();
-      final String area = venue.area.toLowerCase();
-      if (!name.contains(typed) && !area.contains(typed)) {
-        return false;
-      }
-    }
-
-    // 2. Venue type
-    final String type = filters.selectedType();
-    if (type != '' && venue.type != type) {
-      return false;
-    }
-
-    // 3. Date: the venue must be free on that day
-    final DateTime? date = filters.selectedDate.value;
-    if (date != null && data.isDateBooked(venue.id, date)) {
-      return false;
-    }
-
-    // 4. Guests: the hall must fit this many
-    if (filters.guests.value > 0 && venue.maxGuests < filters.guests.value) {
-      return false;
-    }
-
-    // 5. Budget: the rent must not be higher
-    if (filters.maxRent() > 0 && venue.rent > filters.maxRent()) {
-      return false;
-    }
-
-    // 6. Amenities: the venue must have every chosen amenity
-    for (var amenity in filters.selectedAmenities) {
-      if (!venue.features.contains(amenity)) {
-        return false;
-      }
-    }
-    return true;
+  // The search button on the keyboard: search now, don't wait 1.5 sec
+  void searchNow() {
+    searchTimer?.cancel();
+    searchText = searchTextController.text;
+    loadVenues(reset: true);
   }
 
-  // The venues that pass every check
-  List<VenueModel> results() {
-    List<VenueModel> found = [];
-    for (var venue in data.liveVenues()) {
-      if (matches(venue)) {
-        found.add(venue);
-      }
-    }
-    return found;
+  // From the Home search field: put the words in the field and search them
+  void searchFor(String text) {
+    searchTimer?.cancel();
+    searchTextController.text = text;
+    searchText = text;
+    loadVenues(reset: true);
   }
 
-  // "3 venues match" (changes while you type or filter)
+  // Search tab opened from the bottom bar, or "Clear search":
+  // no old words, all venues again. The filters stay (their chips are on screen).
+  void clearSearch() {
+    searchTimer?.cancel();
+    searchTextController.clear();
+    searchText = '';
+    loadVenues(reset: true);
+  }
+
+  bool hasSearchText() {
+    return searchText.trim().isNotEmpty;
+  }
+
+  // "Show venues" in the Filters sheet
+  void showFilterResults() {
+    final NavController nav = Get.find<NavController>();
+    if (nav.currentIndex.value == 1) {
+      // Sheet opened on Search: keep the words the user just typed
+      loadVenues(reset: true);
+    } else {
+      // Sheet opened on Home: old words from before are not shown
+      clearSearch();
+    }
+    // showTab (not changeIndex), so the list is not loaded twice
+    nav.showTab(1);
+  }
+
+  // Search + saare filters -> query params
+  Map<String, String> makeQuery() {
+    Map<String, String> queryParams = {};
+
+    if (searchText.trim().isNotEmpty) {
+      queryParams.addAll({'search': searchText.trim()});
+    }
+    if (filters.selectedType() != '') {
+      queryParams.addAll({'type': filters.selectedType()});
+    }
+    if (filters.selectedDate.value != null) {
+      queryParams.addAll({'date': AppFormat.apiDate(filters.selectedDate.value!)});
+    }
+    if (filters.guests.value > 0) {
+      queryParams.addAll({'guests': '${filters.guests.value}'});
+    }
+    if (filters.maxRent() > 0) {
+      queryParams.addAll({'maxRent': '${filters.maxRent()}'});
+    }
+    if (filters.selectedAmenities.isNotEmpty) {
+      // features=Parking,Generator
+      queryParams.addAll({'features': filters.selectedAmenities.join(',')});
+    }
+
+    queryParams.addAll({'page': '$page', 'limit': '10'});
+    return queryParams;
+  }
+
+  // GET /api/venues  (reset = naye filters, page 1 se)
+  Future<void> loadVenues({bool reset = false}) async {
+    if (reset) {
+      venues.clear();
+      page = 1;
+      hasNext = true;
+      isLoading.value = false; // naya filter: purani request ka intezar nahi
+    }
+    if (isLoading.value || !hasNext) return;
+
+    isLoading.value = true;
+    callNumber = callNumber + 1;
+    final int myCall = callNumber;
+    var response = await api.get(
+      url: ApiConstants.venuesApi,
+      isToken: true,
+      queryParams: makeQuery(),
+    );
+    if (myCall != callNumber) return; // beech mein naya filter aa gaya, yeh purana jawab hai
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      for (var item in json['venues']) {
+        venues.add(VenueModel.fromJson(item));
+      }
+      hasNext = json['meta']['hasNext'];
+      totalFound.value = json['meta']['total'];
+      page++;
+    } else {
+      var json = ApiController.readJson(response.$2);
+      Get.snackbar('Search', '${json['message']}');
+    }
+    isLoading.value = false;
+  }
+
+  // "3 venues match" (server ka total)
   String resultText() {
-    final int count = results().length;
-    if (count == 1) {
+    if (totalFound.value == 1) {
       return '1 venue matches';
     }
-    return '$count venues match';
+    return '${totalFound.value} venues match';
   }
 
   String emptyText() {
@@ -123,7 +211,7 @@ class VenueSearchController extends GetxController {
     return chips;
   }
 
-  // Called when the x on a chip is tapped: clears that one choice
+  // Chip ka x: woh filter hatao, phir API se dobara
   void removeChip(Map<String, String> chip) {
     if (chip['kind'] == 'type') {
       filters.selectedTypeIndex.value = -1;
@@ -136,9 +224,18 @@ class VenueSearchController extends GetxController {
     } else if (chip['kind'] == 'amenity') {
       filters.selectedAmenities.remove(chip['label']);
     }
+    loadVenues(reset: true);
   }
 
   void goToHomeTab() {
     Get.find<NavController>().changeIndex(0);
+  }
+
+  @override
+  void onClose() {
+    searchTimer?.cancel();
+    scrollController.dispose();
+    searchTextController.dispose();
+    super.onClose();
   }
 }

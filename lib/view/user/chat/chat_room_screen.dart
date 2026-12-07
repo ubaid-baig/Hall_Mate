@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
 import 'package:hall_mate/model/chat_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/view/user/booking/booking_detail_screen.dart';
@@ -22,14 +20,23 @@ class ChatRoomScreen extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final ChatRoomController controller = Get.put(ChatRoomController());
-    final AppDataController data = Get.find<AppDataController>();
-    final ChatModel chat = data.chatById(chatId);
+    // tag: har chat ka apna controller
+    final ChatRoomController controller = Get.put(
+      ChatRoomController(chatId),
+      tag: chatId,
+    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
-        child: Column(
+        // Obx: API se data aane tak loader, phir screen
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final ChatModel chat = controller.chat.value;
+
+          return Column(
           children: [
             // ── Top bar: back, venue, manager name ──
             Padding(
@@ -74,6 +81,13 @@ class ChatRoomScreen extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // Naye messages dekhne ke liye API dobara
+                  IconButton(
+                    onPressed: () {
+                      controller.loadChat();
+                    },
+                    icon: Icon(Icons.refresh, color: colors.textPrimary),
+                  ),
                 ],
               ),
             ),
@@ -88,9 +102,8 @@ class ChatRoomScreen extends StatelessWidget {
                   top: 6,
                   bottom: 6,
                 ),
-                // Obx: the status chip follows the booking
-                child: Obx(() {
-                  final BookingModel booking = data.bookingById(chat.bookingId!);
+                // Booking ki info chat ke saath server se aayi hai
+                child: Builder(builder: (context) {
                   return Row(
                     children: [
                       Icon(
@@ -101,15 +114,17 @@ class ChatRoomScreen extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${booking.id} · ${AppFormat.shortDate(booking.eventDate)}',
+                          chat.bookingDate == null
+                              ? chat.bookingCode
+                              : '${chat.bookingCode} · ${AppFormat.shortDate(chat.bookingDate!)}',
                           style: AppTextStyles.titleSmall(),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      StatusChip(status: booking.status),
+                      StatusChip(status: chat.bookingStatus),
                       TextButton(
                         onPressed: () {
-                          Get.to(() => BookingDetailScreen(bookingId: booking.id));
+                          Get.to(() => BookingDetailScreen(bookingId: chat.bookingId!));
                         },
                         child: Text(
                           'View',
@@ -138,8 +153,7 @@ class ChatRoomScreen extends StatelessWidget {
                     ),
                     // Obx: a sent message appears straight away
                     child: Obx(() {
-                      final List<MessageModel> messages =
-                          data.chatById(chatId).messages;
+                      final List<MessageModel> messages = controller.chat.value.messages;
                       if (messages.isEmpty) {
                         return Text(
                           'Say hello to ${chat.venueName}',
@@ -179,7 +193,7 @@ class ChatRoomScreen extends StatelessWidget {
                             controller: controller.messageController,
                             textInputAction: TextInputAction.send,
                             onSubmitted: (text) {
-                              controller.sendMessage(chat);
+                              controller.sendMessage();
                             },
                             style: AppTextStyles.bodyLarge(),
                             decoration: InputDecoration(
@@ -209,7 +223,7 @@ class ChatRoomScreen extends StatelessWidget {
                         const SizedBox(width: 10),
                         GestureDetector(
                           onTap: () {
-                            controller.sendMessage(chat);
+                            controller.sendMessage();
                           },
                           child: Container(
                             width: 44,
@@ -232,7 +246,8 @@ class ChatRoomScreen extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }

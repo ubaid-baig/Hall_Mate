@@ -3,12 +3,13 @@ import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_assets.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/view/auth/forgot_password_screen.dart';
-import 'package:hall_mate/view/auth/sign_up_screen.dart';
-import '../../controller/shared/auth_controller.dart';
+import 'package:hall_mate/controller/shared/auth_controller.dart';
 
 class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+  LoginScreen({super.key});
+
+  // Made once in main.dart. This screen only finds it.
+  final AuthController controller = Get.find<AuthController>();
 
   @override
   Widget build(BuildContext context) {
@@ -16,9 +17,6 @@ class LoginScreen extends StatelessWidget {
     final sw = MediaQuery.of(context).size.width;
     final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
     final colors = AppColors.of(context);
-    // final AuthController controller = Get.put(AuthController());
-    final AuthController controller = Get.find<AuthController>();
-
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
@@ -27,7 +25,7 @@ class LoginScreen extends StatelessWidget {
             left: sw * 0.05,
             right: sw * 0.05,
             top: sh * 0.055,
-            bottom: sh * 0.04,
+            bottom: sh * 0.03,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,9 +92,13 @@ class LoginScreen extends StatelessWidget {
                       Text('Password', style: AppTextStyles.titleSmall()),
                       SizedBox(height: sh * 0.01),
                       Obx(
-                        () => TextField(
+                            () => TextField(
                           controller: controller.loginPasswordController,
                           textInputAction: TextInputAction.done,
+                          // Done on the keyboard = tap on "Log in"
+                          onSubmitted: (text) {
+                            controller.logIn();
+                          },
                           obscureText: controller.isObscure.value,
                           style: AppTextStyles.bodyLarge(),
                           decoration: InputDecoration(
@@ -145,14 +147,15 @@ class LoginScreen extends StatelessWidget {
                                 SizedBox(
                                   width: 24,
                                   height: 24,
-                                  child: Obx(()=>Checkbox(
-                                    value: controller.isCheck.value,
-                                    activeColor: colors.primary,
-                                    onChanged: (value){
-                                      controller.rememberMe();
-                                    },
+                                  child: Obx(
+                                        () => Checkbox(
+                                      value: controller.isCheck.value,
+                                      activeColor: colors.primary,
+                                      onChanged: (value) {
+                                        controller.rememberMe();
+                                      },
                                     ),
-                                  )
+                                  ),
                                 ),
                                 const SizedBox(width: 10),
                                 Expanded(
@@ -169,7 +172,7 @@ class LoginScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           TextButton(
                             onPressed: () {
-                              Get.to(() => const ForgotPasswordScreen());
+                              controller.openForgotPassword();
                             },
                             child: Text(
                               'Forgot password?',
@@ -196,10 +199,22 @@ class LoginScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(16),
                             ),
                           ),
-                          child: Text(
-                            'Log in',
-                            style: AppTextStyles.labelButton(
-                              color: colors.textOnPrimary,
+                          // Obx: server ke jawab tak button par loader
+                          child: Obx(
+                                () => controller.isLoading.value
+                                ? SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: colors.textOnPrimary,
+                              ),
+                            )
+                                : Text(
+                              'Log in',
+                              style: AppTextStyles.labelButton(
+                                color: colors.textOnPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -209,34 +224,7 @@ class LoginScreen extends StatelessWidget {
                 ),
               ),
 
-              if (!isKeyboardOpen) ...[
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colors.bgScreen,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 20,
-                        color: colors.primaryInk,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'One login for customers and venue managers. We open the right home for your account.',
-                          style: AppTextStyles.bodySmall(
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: sh * 0.025),
-
+              if (!isKeyboardOpen)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -248,7 +236,7 @@ class LoginScreen extends StatelessWidget {
                     ),
                     TextButton(
                       onPressed: () {
-                        Get.to(() => const SignUpScreen());
+                        controller.openSignUp();
                       },
                       child: Text(
                         'Create an account',
@@ -259,7 +247,6 @@ class LoginScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-              ],
             ],
           ),
         ),

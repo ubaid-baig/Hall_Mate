@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/user/booking/booking_detail_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/view/user/booking/booking_confirmed_screen.dart';
 import 'package:hall_mate/view/user/booking/payment_screen.dart';
@@ -30,17 +29,21 @@ class BookingDetailScreen extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
+    // tag: har booking ka apna controller
     final BookingDetailController controller = Get.put(
-      BookingDetailController(),
+      BookingDetailController(bookingId),
+      tag: bookingId,
     );
-    final AppDataController data = Get.find<AppDataController>();
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
       body: SafeArea(
-        // Obx: the whole screen follows the booking (offers, status ...)
+        // Obx: pehle loader, phir booking (har button ke baad bhi yahi badalti hai)
         child: Obx(() {
-          final BookingModel booking = data.bookingById(bookingId);
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final BookingModel booking = controller.booking.value;
 
           return Column(
             children: [
@@ -68,7 +71,7 @@ class BookingDetailScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Booking ${booking.id}', style: AppTextStyles.h3()),
+                          Text('Booking ${booking.code}', style: AppTextStyles.h3()),
                           const SizedBox(height: 2),
                           Text(
                             'Requested on ${AppFormat.dayMonthYear(booking.requestedOn())}',
@@ -103,9 +106,7 @@ class BookingDetailScreen extends StatelessWidget {
                               Row(
                                 children: [
                                   MediaBox(
-                                    media: data
-                                        .venueById(booking.venueId)
-                                        .coverOrPlaceholder(),
+                                    media: booking.venueCover(), // venue ki photo booking ke saath aati hai
                                     width: 52,
                                     height: 52,
                                     showLabel: false,
@@ -148,9 +149,7 @@ class BookingDetailScreen extends StatelessWidget {
                                     radius: 18,
                                     backgroundColor: colors.primarySoft,
                                     child: Text(
-                                      AppFormat.initials(
-                                        data.venueById(booking.venueId).managerName,
-                                      ),
+                                      AppFormat.initials(booking.managerName),
                                       style: AppTextStyles.labelSmall(
                                         color: colors.primaryInk,
                                       ),
@@ -169,7 +168,7 @@ class BookingDetailScreen extends StatelessWidget {
                                           ),
                                         ),
                                         Text(
-                                          data.venueById(booking.venueId).managerName,
+                                          booking.managerName,
                                           style: AppTextStyles.titleSmall(),
                                         ),
                                       ],
@@ -249,18 +248,7 @@ class BookingDetailScreen extends StatelessWidget {
                         SizedBox(height: sh * 0.025),
 
                         // ── Offers ──
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Offers', style: AppTextStyles.h3()),
-                            Text(
-                              'Each offer expires after 24 h',
-                              style: AppTextStyles.caption(
-                                color: colors.textMuted,
-                              ),
-                            ),
-                          ],
-                        ),
+                        Text('Offers', style: AppTextStyles.h3()),
                         SizedBox(height: sh * 0.012),
                         // One card for every offer. Mine on the right (green),
                         // the venue's on the left (white).
@@ -327,10 +315,12 @@ class BookingDetailScreen extends StatelessWidget {
                                     textColor: colors.primaryInk,
                                     // Opens the "Make a counter offer" sheet
                                     onTap: () {
+                                      // Offer jaane ke baad nayi booking screen par
                                       CounterOfferSheet.show(
                                         context,
-                                        booking.id,
+                                        booking,
                                         false,
+                                        controller.showBooking,
                                       );
                                     },
                                   ),
@@ -377,8 +367,10 @@ class BookingDetailScreen extends StatelessWidget {
                               bgColor: colors.primary,
                               borderColor: colors.primary,
                               textColor: colors.textOnPrimary,
-                              onTap: () {
-                                Get.to(() => PaymentScreen(bookingId: booking.id));
+                              // Wapas aane par booking dobara API se
+                              onTap: () async {
+                                await Get.to(() => PaymentScreen(bookingId: booking.id));
+                                controller.loadBooking();
                               },
                             ),
                           ],
@@ -409,10 +401,11 @@ class BookingDetailScreen extends StatelessWidget {
                               bgColor: colors.primary,
                               borderColor: colors.primary,
                               textColor: colors.textOnPrimary,
-                              onTap: () {
-                                Get.to(
+                              onTap: () async {
+                                await Get.to(
                                   () => WriteReviewScreen(bookingId: booking.id),
                                 );
+                                controller.loadBooking();
                               },
                             ),
                           ],

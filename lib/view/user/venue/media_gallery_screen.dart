@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/user/venue/media_gallery_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/widgets/common/media_box.dart';
@@ -24,16 +23,19 @@ class MediaGalleryScreen extends StatelessWidget {
     // The gallery always uses the dark colours, like a photo viewer
     final colors = AppColors.dark;
     final MediaGalleryController controller = Get.put(
-      MediaGalleryController(startTab: startOnVideos ? 1 : 0),
+      MediaGalleryController(venueId: venueId, startTab: startOnVideos ? 1 : 0),
+      tag: venueId,
     );
-    final AppDataController data = Get.find<AppDataController>();
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
       body: SafeArea(
         // Obx: the big picture, the counter and the tabs change on every tap
         child: Obx(() {
-          final VenueModel venue = data.venueById(venueId);
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final VenueModel venue = controller.venue.value;
           final int tab = controller.selectedTabIndex.value;
           final int selected = controller.selectedIndex.value;
           final List<MediaModel> list = controller.items(venue);

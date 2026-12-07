@@ -63,6 +63,9 @@ class VenueModel {
   String type; // 'Ballroom', 'Banquet' or 'Outdoor'
   String area; // for example 'Gulshan-e-Iqbal'
   String address;
+  double? latitude;
+  double? longitude;
+  String locationAddress;
   int rent; // rent for one event, in rupees
   int minGuests;
   int maxGuests;
@@ -89,6 +92,9 @@ class VenueModel {
     required this.type,
     required this.area,
     required this.address,
+    this.latitude,
+    this.longitude,
+    this.locationAddress = '',
     required this.rent,
     required this.minGuests,
     required this.maxGuests,
@@ -125,6 +131,9 @@ class VenueModel {
       type: json['type'] ?? 'Banquet',
       area: json['area'] ?? '',
       address: json['address'] ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      locationAddress: json['locationAddress'] ?? '',
       rent: json['rent'] ?? 0,
       minGuests: json['minGuests'] ?? 0,
       maxGuests: json['maxGuests'] ?? 0,
@@ -206,11 +215,15 @@ class VenueModel {
     return photo;
   }
 
-  // "15 photos · 1 video"
+  // "15 photos · 1 video". With no video, only "3 photos".
   String mediaCountText() {
     final int p = photos().length;
     final int v = videos().length;
-    return '$p photo${p == 1 ? '' : 's'} · $v video${v == 1 ? '' : 's'}';
+    final String photoText = '$p photo${p == 1 ? '' : 's'}';
+    if (v == 0) {
+      return photoText;
+    }
+    return '$photoText · $v video${v == 1 ? '' : 's'}';
   }
 
   // Average of all the review stars, for example 4.3
@@ -231,5 +244,9 @@ class VenueModel {
       return 'New';
     }
     return averageRating().toStringAsFixed(1);
+  }
+
+  bool hasLocation() {
+    return latitude != null && longitude != null;
   }
 }

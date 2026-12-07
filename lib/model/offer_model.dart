@@ -1,3 +1,5 @@
+import 'package:hall_mate/model/venue_model.dart';
+
 // One price sent during the bargaining.
 class OfferModel {
   int amount; // total rent offered, in rupees
@@ -25,11 +27,13 @@ class OfferModel {
 // Requested -> Negotiating -> Accepted -> Confirmed -> Completed
 // (or Declined by the manager)
 class BookingModel {
-  String id; // the booking number people see, for example 'HM-1042'
-  String serverId; // the server's id, used when we send a request about it
+  String id; // server ki id (API calls mein yehi jaati hai)
+  String code; // jo number user dekhta hai, jaise 'HM-1042'
   String venueId;
   String venueName;
   String venuePhoto; // colour of the venue box when there is no photo
+  String? venueCoverUrl; // venue ki cover photo (server se)
+  String managerName; // sirf detail screen par aata hai
   String customerName;
   String customerPhone;
   String eventType; // Walima, Barat, Mehndi, Birthday, Corporate
@@ -43,10 +47,12 @@ class BookingModel {
 
   BookingModel({
     required this.id,
-    this.serverId = '',
+    this.code = '',
     required this.venueId,
     required this.venueName,
     required this.venuePhoto,
+    this.venueCoverUrl,
+    this.managerName = '',
     required this.customerName,
     required this.customerPhone,
     required this.eventType,
@@ -66,11 +72,13 @@ class BookingModel {
     }
 
     return BookingModel(
-      id: json['code'] ?? '',
-      serverId: json['id'] ?? '',
+      id: json['id'] ?? '',
+      code: json['code'] ?? '',
       venueId: json['venueId'] ?? '',
       venueName: json['venueName'] ?? '',
       venuePhoto: 'emerald',
+      venueCoverUrl: json['venueCoverUrl'],
+      managerName: json['managerName'] ?? '',
       customerName: json['customerName'] ?? '',
       customerPhone: json['customerPhone'] ?? '',
       eventType: json['eventType'] ?? '',
@@ -100,6 +108,11 @@ class BookingModel {
       status: 'Loading',
       offers: [OfferModel(amount: 0, byManager: false, sentAt: DateTime.now())],
     );
+  }
+
+  // Booking card ki photo: venue ki cover, warna rang wala box
+  MediaModel venueCover() {
+    return MediaModel(title: venueName, photoStyle: venuePhoto, url: venueCoverUrl);
   }
 
   // ══════════════ All the booking maths lives here ══════════════

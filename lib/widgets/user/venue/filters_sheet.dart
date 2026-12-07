@@ -6,7 +6,7 @@ import 'package:hall_mate/widgets/common/action_button.dart';
 import 'package:hall_mate/widgets/common/guest_stepper.dart';
 
 import 'package:hall_mate/controller/user/venue/filters_controller.dart';
-import 'package:hall_mate/controller/shared/nav_controller.dart';
+import 'package:hall_mate/controller/user/venue/venue_search_controller.dart';
 import 'package:hall_mate/utils/app_format.dart';
 
 /// The "Filters" bottom sheet. It is opened from the filter button
@@ -17,7 +17,10 @@ import 'package:hall_mate/utils/app_format.dart';
 /// Every tap changes FiltersController straight away, and the Search
 /// screen reads the same controller (its chips and its list).
 class FiltersSheet extends StatelessWidget {
-  const FiltersSheet({super.key});
+  FiltersSheet({super.key});
+
+  // Made by SearchScreen (at login), so the sheet only finds it
+  final FiltersController controller = Get.find<FiltersController>();
 
   // Opens the sheet with showModalBottomSheet (the same widget you used in
   // the to-do app). It is written here once, so Home and Search do not repeat it.
@@ -35,7 +38,7 @@ class FiltersSheet extends StatelessWidget {
         ),
       ),
       builder: (context) {
-        return const FiltersSheet();
+        return FiltersSheet();
       },
     );
   }
@@ -69,7 +72,6 @@ class FiltersSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final FiltersController controller = Get.put(FiltersController());
 
     return SafeArea(
       child: Padding(
@@ -122,7 +124,7 @@ class FiltersSheet extends StatelessWidget {
               const SizedBox(height: 10),
               // Obx: the green chip moves when another type is tapped
               Obx(
-                () => Row(
+                    () => Row(
                   children: [
                     Expanded(
                       child: GestureDetector(
@@ -204,7 +206,7 @@ class FiltersSheet extends StatelessWidget {
                       const SizedBox(width: 10),
                       // Obx: shows the picked date, or "Any date"
                       Obx(
-                        () => Text(
+                            () => Text(
                           controller.selectedDate.value == null
                               ? 'Any date'
                               : controller.dateText(),
@@ -238,7 +240,7 @@ class FiltersSheet extends StatelessWidget {
                   ),
                   // Obx: the number changes on - and + (50 at a time)
                   Obx(
-                    () => GuestStepper(
+                        () => GuestStepper(
                       value: controller.guestsText(),
                       onMinus: () {
                         controller.removeGuests();
@@ -256,7 +258,7 @@ class FiltersSheet extends StatelessWidget {
               Text('Rent up to', style: AppTextStyles.titleSmall()),
               const SizedBox(height: 10),
               Obx(
-                () => Row(
+                    () => Row(
                   children: [
                     Expanded(
                       child: GestureDetector(
@@ -323,7 +325,7 @@ class FiltersSheet extends StatelessWidget {
               const SizedBox(height: 10),
               // Obx: a chip turns green when tapped, white when tapped again
               Obx(
-                () => Column(
+                    () => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -423,7 +425,8 @@ class FiltersSheet extends StatelessWidget {
                       // which shows the chosen filters and the matching venues.
                       onTap: () {
                         Navigator.pop(context);
-                        Get.find<NavController>().changeIndex(1);
+                        // New filters -> the Search list again from the API
+                        Get.find<VenueSearchController>().showFilterResults();
                       },
                     ),
                   ),

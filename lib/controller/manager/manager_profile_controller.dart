@@ -1,16 +1,11 @@
-import 'dart:io';
-
 import 'package:get/get.dart';
 import 'package:hall_mate/controller/manager/manager_nav_controller.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/controller/shared/auth_controller.dart';
-import 'package:hall_mate/model/venue_model.dart';
 import 'package:image_picker/image_picker.dart';
 
 // The manager's own profile (the customer has a different one).
 class ManagerProfileController extends GetxController {
   final AuthController auth = Get.find<AuthController>();
-  final AppDataController data = Get.find<AppDataController>();
 
   String name() {
     return auth.userName();
@@ -28,18 +23,16 @@ class ManagerProfileController extends GetxController {
     return auth.userPhone();
   }
 
-  VenueModel venue() {
-    return data.venueById(auth.venueId());
+  String photoLink() {
+    return auth.photoLink();
   }
 
-  Rxn<File> pickedImage = Rxn<File>();
+  bool isUploading() {
+    return auth.isPhotoUploading.value;
+  }
 
-  Future<void> openCamera() async {
-    ImagePicker picker = ImagePicker();
-    XFile? image = await picker.pickImage(source: ImageSource.camera);
-    if (image != null) {
-      pickedImage.value = File(image.path);
-    }
+  void changePhoto(ImageSource source) {
+    auth.changePhoto(source);
   }
 
   void openVenueTab() {
@@ -47,7 +40,6 @@ class ManagerProfileController extends GetxController {
   }
 
   void logOut() {
-    pickedImage.value = null;
     auth.logOut();
   }
 }

@@ -8,13 +8,17 @@ import '../../../widgets/user/venue/filters_sheet.dart';
 import '../../../widgets/user/venue/venue_card.dart';
 import '../../../widgets/user/venue/venue_row_card.dart';
 import '../../../widgets/user/venue/venue_type_tile.dart';
-import 'notifications_screen.dart';
 import 'package:hall_mate/controller/user/venue/favourite_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  HomeScreen({super.key});
+
+  // Made when this screen is made (NavBarWidget makes it at login)
+  final HomeController controller = Get.put(HomeController());
+  // The saved venues (hearts). Made in NavBarWidget, so we only find it.
+  final FavouriteController favController = Get.find<FavouriteController>();
 
   // The "Choose your area" bottom sheet. Opens when the location is tapped.
   void _showAreaSheet(
@@ -41,15 +45,52 @@ class HomeScreen extends StatelessWidget {
               children: [
                 Text('Choose your area', style: AppTextStyles.h3()),
                 const SizedBox(height: 12),
+                GestureDetector(
+                  onTap: () {
+                    controller.detectLocation();
+                    Navigator.pop(context);
+                  },
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primarySoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.my_location,
+                          size: 20,
+                          color: colors.primaryInk,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Use my current location',
+                            style: AppTextStyles.titleSmall(
+                              color: colors.primaryInk,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 Column(
                   // One row for every area in the controller's list
-                  children: controller.areas().map((area) {
+                  // Areas API se aaye hain (GET /api/options)
+                  children: controller.areas.map((area) {
                     final bool isSelected =
                         controller.selectedArea.value == area;
 
                     return GestureDetector(
                       onTap: () {
-                        controller.selectArea(area);
+                        controller.chooseArea(area);
                         Navigator.pop(context); // close the sheet
                       },
                       child: Container(
@@ -104,15 +145,13 @@ class HomeScreen extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // Creates the controller the first time and reuses it after that.
-    final HomeController controller = Get.put(HomeController());
-    // The saved venues (hearts). Created once in main.dart.
-    final FavouriteController favController = Get.find<FavouriteController>();
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
       body: SafeArea(
         child: SingleChildScrollView(
+          // Neeche scroll karo to "Near you" ka agla page aata hai
+          controller: controller.scrollController,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -127,23 +166,31 @@ class HomeScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     // Tap the location to choose another area
-                    GestureDetector(
+                    Expanded(
+                      child: GestureDetector(
                       onTap: () {
                         _showAreaSheet(context, colors, controller);
                       },
                       child: Row(
                         children: [
                           Icon(
-                            Icons.location_on_outlined,
+                            Icons.location_on,
                             size: 20,
                             color: colors.primaryInk,
                           ),
                           const SizedBox(width: 6),
-                          // Obx: the text changes when another area is picked
-                          Obx(
-                                () => Text(
-                              '${controller.selectedArea.value}, Karachi',
-                              style: AppTextStyles.titleSmall(),
+                          Flexible(
+                            child: Obx(
+                              () => Text(
+                                controller.locationText.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.titleSmall(
+                                  color: controller.isDetecting.value
+                                      ? colors.textMuted
+                                      : null,
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 4),
@@ -155,6 +202,8 @@ class HomeScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    ),
+                    const SizedBox(width: 12),
 
                     // Obx: the dot shows while there are unread notifications
                     Obx(
@@ -163,7 +212,7 @@ class HomeScreen extends StatelessWidget {
                           GestureDetector(
                             // Opens the Notifications screen
                             onTap: () {
-                              Get.to(() => const NotificationsScreen());
+                              controller.openNotifications();
                             },
                             child: Container(
                               width: 44,
@@ -224,11 +273,13 @@ class HomeScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: TextField(
-                        readOnly: true,
-                        onTap: () {
-                          controller.openSearchTab();
-                        },
+                        // The user types here. The search button on the
+                        // keyboard opens the Search tab with these words.
+                        controller: controller.homeSearchController,
                         textInputAction: TextInputAction.search,
+                        onSubmitted: (text) {
+                          controller.searchFromHome();
+                        },
                         style: AppTextStyles.bodyLarge(),
                         decoration: InputDecoration(
                           filled: true,
@@ -363,8 +414,16 @@ class HomeScreen extends StatelessWidget {
               // Obx rebuilds the list when a type tile is tapped.
               // The { } body lets us work out the list first, then return a widget.
               Obx(() {
-                // Only the venues of the selected type (or all of them)
-                final List<VenueModel> featured = controller.featuredVenues();
+                // API se aayi hui list (type chuni ho to sirf woh type)
+                final List<VenueModel> featured = controller.featuredVenues;
+
+                // Pehli baar load ho rahi hai -> loader
+                if (controller.isFeaturedLoading.value && featured.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
 
                 // Nothing of this type: show a short message instead of a gap
                 if (featured.isEmpty) {
@@ -430,8 +489,8 @@ class HomeScreen extends StatelessWidget {
                     Text('Near you', style: AppTextStyles.h3()),
                     // Obx: the area changes when another one is picked
                     Obx(
-                      () => Text(
-                        controller.selectedArea.value,
+                          () => Text(
+                        controller.nearYouText(),
                         style: AppTextStyles.caption(color: colors.textMuted),
                       ),
                     ),
@@ -439,8 +498,15 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
               Obx(() {
-                // Only the venues in the chosen area (and of the selected type)
-                final List<VenueModel> nearby = controller.nearbyVenues();
+                // Chune hue area ke venues (API se, page by page)
+                final List<VenueModel> nearby = controller.nearbyVenues;
+
+                if (controller.isNearbyLoading.value && nearby.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
 
                 if (nearby.isEmpty) {
                   return Padding(
@@ -456,16 +522,24 @@ class HomeScreen extends StatelessWidget {
                 }
 
                 return Column(
-                  children: nearby.map((venue) {
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        left: sw * 0.05,
-                        right: sw * 0.05,
-                        bottom: sh * 0.015,
+                  children: [
+                    ...nearby.map((venue) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          left: sw * 0.05,
+                          right: sw * 0.05,
+                          bottom: sh * 0.015,
+                        ),
+                        child: VenueRowCard(venue: venue),
+                      );
+                    }),
+                    // Agla page aa raha hai -> neeche chhota loader
+                    if (controller.isNearbyLoading.value)
+                      const Padding(
+                        padding: EdgeInsets.all(12),
+                        child: CircularProgressIndicator(),
                       ),
-                      child: VenueRowCard(venue: venue),
-                    );
-                  }).toList(),
+                  ],
                 );
               }),
               SizedBox(height: sh * 0.01),

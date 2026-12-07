@@ -1,27 +1,50 @@
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/manager/manager_nav_controller.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/controller/shared/auth_controller.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/view/manager/manager_nav_bar.dart';
 import 'package:image_picker/image_picker.dart';
 
 // Photos & videos of the manager's venue.
-// Every change is sent to the server, so customers see the new
-// photos in Search, Venue detail and the Media gallery.
+// Har badlaav server par jaata hai, phir customers ko Search,
+// Venue detail aur Media gallery mein nayi photos dikhti hain.
 class MediaManagerController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
-  final AuthController auth = Get.find<AuthController>();
+  final ApiController api = ApiController();
 
+  Rx<VenueModel> venue = VenueModel.empty('').obs;
+  RxBool isLoading = true.obs;
   RxBool isUploading = false.obs;
 
-  VenueModel venue() {
-    return data.venueById(auth.venueId());
+  @override
+  void onInit() {
+    loadVenue();
+    super.onInit();
+  }
+
+  // GET /api/manager/venue -> saari photos aur videos
+  Future<void> loadVenue() async {
+    var response = await api.get(url: ApiConstants.managerVenueApi, isToken: true);
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      venue.value = VenueModel.fromJson(json['venue']);
+    }
+    isLoading.value = false;
+  }
+
+  // Upload, cover, delete -> teeno ka jawab nayi venue hai
+  bool readVenueAnswer((int, String) response) {
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 200 || response.$1 == 201) {
+      venue.value = VenueModel.fromJson(json['venue']);
+      return true;
+    }
+    Get.snackbar('Not saved', '${json['message']}');
+    return false;
   }
 
   // The grid has 3 tiles in a row. This cuts the list into rows of 3.
   List<List<MediaModel>> rows() {
-    final List<MediaModel> all = venue().media;
+    final List<MediaModel> all = venue.value.media;
     List<List<MediaModel>> result = [];
     for (int i = 0; i < all.length; i = i + 3) {
       final int end = i + 3 < all.length ? i + 3 : all.length;
@@ -32,10 +55,10 @@ class MediaManagerController extends GetxController {
 
   // The cover is the first photo
   bool isCover(MediaModel item) {
-    return venue().cover() == item;
+    return venue.value.cover() == item;
   }
 
-  // Sends the picked files to the server
+  // POST /api/manager/venue/media (form-data, field "files")
   Future<void> upload(List<String> filePaths, String doneText) async {
     if (isUploading.value) {
       Get.snackbar('Please wait', 'The last upload is still going');
@@ -44,10 +67,14 @@ class MediaManagerController extends GetxController {
 
     isUploading.value = true;
     Get.snackbar('Uploading', 'Please keep the app open');
-    final bool isDone = await data.uploadMedia(filePaths);
+    var response = await api.upload(
+      url: ApiConstants.managerMediaApi,
+      fieldName: 'files',
+      filePaths: filePaths,
+    );
     isUploading.value = false;
 
-    if (isDone) {
+    if (readVenueAnswer(response)) {
       Get.snackbar('Uploaded', doneText);
     }
   }
@@ -75,28 +102,36 @@ class MediaManagerController extends GetxController {
     await upload([file.path], 'Your video was added');
   }
 
+  // PATCH /api/manager/venue/media/:id/cover
   Future<void> setCover(MediaModel item) async {
-    final bool isDone = await data.setCover(item);
-    if (isDone) {
+    var response = await api.patch(
+      url: '${ApiConstants.managerMediaApi}/${item.id}/cover',
+      isToken: true,
+    );
+    if (readVenueAnswer(response)) {
       Get.snackbar('Cover changed', 'This photo now shows first in search');
     }
   }
 
+  // DELETE /api/manager/venue/media/:id
   Future<void> delete(MediaModel item) async {
-    final bool isDone = await data.deleteMedia(item);
-    if (isDone) {
+    var response = await api.delete(
+      url: '${ApiConstants.managerMediaApi}/${item.id}',
+      isToken: true,
+    );
+    if (readVenueAnswer(response)) {
       Get.snackbar('Deleted', '${item.title} was removed');
     }
   }
 
-  // "Finish setup": the server made the venue live after the first photo
+  // "Finish setup": pehli photo ke baad server ne venue live kar di.
+  // ManagerNavBar makes its own ManagerNavController, so it opens on the Dashboard tab.
   void finishSetup() {
-    if (venue().photos().isEmpty) {
+    if (venue.value.photos().isEmpty) {
       Get.snackbar('Add a photo', 'Customers need at least one photo of your venue');
       return;
     }
-    Get.find<ManagerNavController>().changeIndex(0);
-    Get.offAll(() => const ManagerNavBar());
+    Get.offAll(() => ManagerNavBar());
     Get.snackbar('Your venue is live', 'Customers can now find and book it');
   }
 }

@@ -14,11 +14,16 @@ class BookingRequestScreen extends StatelessWidget {
   final String venueId;
   final DateTime startDate; // the day picked on Venue detail
 
-  const BookingRequestScreen({
+  BookingRequestScreen({
     super.key,
     required this.venueId,
     required this.startDate,
   });
+
+  late final BookingRequestController controller = Get.put(
+    BookingRequestController(venueId: venueId, startDate: startDate),
+    tag: venueId,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -26,19 +31,18 @@ class BookingRequestScreen extends StatelessWidget {
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
 
-    // Get.put makes the controller once. When the screen is built again
-    // (for example when the keyboard opens) the same one is used,
-    // so what you typed stays.
-    final BookingRequestController controller = Get.put(
-      BookingRequestController(venueId: venueId, startDate: startDate),
-    );
 
     return Scaffold(
       // White, so the status bar area matches the white top bar and bottom bar.
       // The scrolling middle part has its own grey background below.
       backgroundColor: colors.bgSurface,
       body: SafeArea(
-        child: Column(
+        // Obx: API se data aane tak loader, phir screen
+        child: Obx(() {
+          if (controller.isLoading.value) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return Column(
           children: [
             // ════════ TOP BAR ════════
             Padding(
@@ -59,16 +63,20 @@ class BookingRequestScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Request booking', style: AppTextStyles.h3()),
-                      const SizedBox(height: 2),
-                      Text(
-                        controller.venue().name,
-                        style: AppTextStyles.caption(color: colors.textMuted),
-                      ),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Request booking', style: AppTextStyles.h3()),
+                        const SizedBox(height: 2),
+                        Text(
+                          controller.venue.value.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.caption(color: colors.textMuted),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -100,7 +108,7 @@ class BookingRequestScreen extends StatelessWidget {
                           child: Row(
                             children: [
                               MediaBox(
-                                media: controller.venue().coverOrPlaceholder(),
+                                media: controller.venue.value.coverOrPlaceholder(),
                                 width: 60,
                                 height: 60,
                                 showLabel: false,
@@ -112,12 +120,12 @@ class BookingRequestScreen extends StatelessWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      controller.venue().name,
+                                      controller.venue.value.name,
                                       style: AppTextStyles.titleMedium(),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${controller.venue().type} · ${controller.venue().area}',
+                                      '${controller.venue.value.type} · ${controller.venue.value.area}',
                                       style: AppTextStyles.bodySmall(
                                         color: colors.textMuted,
                                       ),
@@ -269,7 +277,7 @@ class BookingRequestScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            // Obx: the number changes on - and + (10 at a time)
+                            // Obx: the number changes on - and + (50 at a time)
                             Obx(
                               () => GuestStepper(
                                 value: '${controller.guests.value}',
@@ -376,7 +384,7 @@ class BookingRequestScreen extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    AppFormat.rupees(controller.venue().rent),
+                                    AppFormat.rupees(controller.venue.value.rent),
                                     style: AppTextStyles.titleMedium(),
                                   ),
                                 ],
@@ -466,18 +474,25 @@ class BookingRequestScreen extends StatelessWidget {
                         ),
                         SizedBox(
                           width: sw * 0.46,
-                          child: ActionButton(
-                            label: 'Send request',
-                            icon: Icons.send_outlined,
-                            height: 52,
-                            bgColor: colors.primary,
-                            borderColor: colors.primary,
-                            textColor: colors.textOnPrimary,
-                            // Checks the offer and the date, adds the request
-                            // to the shared list and opens the new booking.
-                            onTap: () {
-                              controller.sendRequest();
-                            },
+                          child: Obx(
+                            () => ActionButton(
+                              label: controller.isSending.value
+                                  ? 'Sending…'
+                                  : 'Send request',
+                              icon: Icons.send_outlined,
+                              height: 52,
+                              bgColor: controller.isSending.value
+                                  ? colors.borderStrong
+                                  : colors.primary,
+                              borderColor: controller.isSending.value
+                                  ? colors.borderStrong
+                                  : colors.primary,
+                              textColor: colors.textOnPrimary,
+                              // Offer aur date check, phir POST /api/bookings
+                              onTap: () {
+                                controller.sendRequest();
+                              },
+                            ),
                           ),
                         ),
                       ],
@@ -487,7 +502,8 @@ class BookingRequestScreen extends StatelessWidget {
               ),
             ),
           ],
-        ),
+        );
+        }),
       ),
     );
   }

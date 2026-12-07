@@ -134,8 +134,11 @@ class FavouriteScreen extends StatelessWidget {
                     Expanded(
                       // Obx: the list changes when a chip or a heart is tapped
                       child: Obx(() {
-                        final List<VenueModel> venues =
-                            controller.filteredVenues();
+                        final List<VenueModel> venues = controller.savedVenues;
+
+                        if (controller.isLoading.value && venues.isEmpty) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
 
                         if (venues.isEmpty) {
                           return Padding(

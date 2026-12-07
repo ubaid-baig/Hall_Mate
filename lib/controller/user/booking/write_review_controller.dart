@@ -1,11 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 
 class WriteReviewController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
+  final ApiController api = ApiController();
+  final String bookingId;
+
+  WriteReviewController(this.bookingId);
+
+  Rx<BookingModel> booking = BookingModel.empty('').obs;
+  RxBool isLoading = true.obs;
+
+  @override
+  void onInit() {
+    loadBooking();
+    super.onInit();
+  }
+
+  // GET /api/bookings/:id -> venue ka naam, event ki date
+  Future<void> loadBooking() async {
+    isLoading.value = true;
+    var response = await api.get(
+      url: '${ApiConstants.bookingsApi}/$bookingId',
+      isToken: true,
+    );
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      booking.value = BookingModel.fromJson(json['booking']);
+    }
+    isLoading.value = false;
+  }
 
   // "Walima · Sat 19 Dec 2026 · 300 guests"
   String eventLine(BookingModel booking) {
@@ -58,13 +85,21 @@ class WriteReviewController extends GetxController {
       return;
     }
 
+    // POST /api/bookings/:id/review {rating, text}
     isPosting.value = true;
-    final bool isDone = await data.addReview(booking, overallRating.value, text);
+    var response = await api.post(
+      url: '${ApiConstants.bookingsApi}/${booking.id}/review',
+      isToken: true,
+      body: {'rating': overallRating.value, 'text': text},
+    );
     isPosting.value = false;
 
-    if (isDone) {
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 200) {
       Get.back();
       Get.snackbar('Thank you!', 'Your review has been posted');
+    } else {
+      Get.snackbar('Review', '${json['message']}');
     }
   }
 

@@ -110,6 +110,13 @@ class AppFormat {
   }
 
   // Today at 00:00, so dates can be compared day by day
+  // 2026-12-19  (server date isi shakal mein samajhta hai)
+  static String apiDate(DateTime d) {
+    final String month = d.month.toString().padLeft(2, '0');
+    final String day = d.day.toString().padLeft(2, '0');
+    return '${d.year}-$month-$day';
+  }
+
   static DateTime today() {
     final DateTime now = DateTime.now();
     return DateTime(now.year, now.month, now.day);

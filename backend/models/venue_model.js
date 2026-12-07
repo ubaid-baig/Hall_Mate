@@ -50,6 +50,18 @@ const venueSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    latitude: {
+      type: Number,
+      default: null,
+    },
+    longitude: {
+      type: Number,
+      default: null,
+    },
+    locationAddress: {
+      type: String,
+      default: '',
+    },
     rent: {
       type: Number,
       default: 0,

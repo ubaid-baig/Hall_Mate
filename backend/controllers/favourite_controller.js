@@ -2,11 +2,16 @@ const { User, Venue } = require('../models');
 const { isValidId } = require('../utils/validators');
 const { venuesToJson } = require('../utils/venue_helpers');
 
-// GET /api/favourites  (newest heart first)
+// GET /api/favourites?type=Banquet  (newest heart first, type is optional)
 async function getFavourites(req, res) {
   const savedIds = req.user.favourites.map((id) => String(id)).reverse();
 
-  const venues = await Venue.find({ _id: { $in: req.user.favourites }, isLive: true });
+  const filter = { _id: { $in: req.user.favourites }, isLive: true };
+  if (req.query.type && req.query.type !== 'All') {
+    filter.type = req.query.type;
+  }
+
+  const venues = await Venue.find(filter);
   venues.sort((a, b) => savedIds.indexOf(String(a._id)) - savedIds.indexOf(String(b._id)));
 
   const list = await venuesToJson(venues, req.user);

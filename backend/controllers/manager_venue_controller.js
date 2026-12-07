@@ -1,6 +1,14 @@
 const { Venue } = require('../models');
 const { toPositiveInt, isFilled } = require('../utils/validators');
-const { AREAS, FEATURES_BY_TYPE, ABOUT_MAX_LENGTH } = require('../utils/options');
+const {
+  AREAS,
+  FEATURES_BY_TYPE,
+  ADDRESS_MIN_LENGTH,
+  ABOUT_MIN_LENGTH,
+  ABOUT_MAX_LENGTH,
+  KARACHI_BOUNDS,
+  LOCATION_ADDRESS_MAX_LENGTH,
+} = require('../utils/options');
 const { venueToFullJson, updateLiveStatus } = require('../utils/venue_helpers');
 
 async function findMyVenue(user) {
@@ -21,14 +29,15 @@ async function getMyVenue(req, res) {
 }
 
 // PUT /api/manager/venue
-// The "Venue details" form. Same checks as save() in VenueFormController.
+// The "Venue details" form. Same checks, in the same order, as save() in VenueFormController.
 async function updateMyVenue(req, res) {
   const venue = await findMyVenue(req.user);
   if (!venue) {
     return res.status(404).json({ message: 'You have no venue yet' });
   }
 
-  const { name, area, address, rent, minGuests, maxGuests, about, features } = req.body;
+  const { name, area, address, latitude, longitude, locationAddress, rent, minGuests, maxGuests, about, features } =
+    req.body;
 
   if (!isFilled(name)) {
     return res.status(400).json({ message: 'Please enter the name of your venue' });
@@ -36,6 +45,32 @@ async function updateMyVenue(req, res) {
 
   if (!AREAS.includes(area)) {
     return res.status(400).json({ message: `Please pick an area: ${AREAS.join(', ')}` });
+  }
+
+  // Required: customers need it to find the venue
+  const addressText = typeof address === 'string' ? address.trim() : '';
+  if (addressText.length < ADDRESS_MIN_LENGTH) {
+    return res.status(400).json({ message: 'Please enter the full address (street, block and a landmark)' });
+  }
+
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  const hasLocation =
+    typeof latitude === 'number' && typeof longitude === 'number' && Number.isFinite(lat) && Number.isFinite(lng);
+  if (!hasLocation) {
+    return res.status(400).json({ message: 'Please pick your venue location on the map' });
+  }
+  const insideKarachi =
+    lat >= KARACHI_BOUNDS.minLat &&
+    lat <= KARACHI_BOUNDS.maxLat &&
+    lng >= KARACHI_BOUNDS.minLng &&
+    lng <= KARACHI_BOUNDS.maxLng;
+  if (!insideKarachi) {
+    return res.status(400).json({ message: 'The venue location must be inside Karachi' });
+  }
+  const locationText = typeof locationAddress === 'string' ? locationAddress.trim() : '';
+  if (locationText.length > LOCATION_ADDRESS_MAX_LENGTH) {
+    return res.status(400).json({ message: `Please keep the location address under ${LOCATION_ADDRESS_MAX_LENGTH} letters` });
   }
 
   const rentValue = toPositiveInt(rent);
@@ -49,7 +84,11 @@ async function updateMyVenue(req, res) {
     return res.status(400).json({ message: 'Max guests must be more than min guests' });
   }
 
+  // Required: the "About" part of the venue page
   const aboutText = typeof about === 'string' ? about.trim() : '';
+  if (aboutText.length < ABOUT_MIN_LENGTH) {
+    return res.status(400).json({ message: `Please write at least ${ABOUT_MIN_LENGTH} letters about your venue` });
+  }
   if (aboutText.length > ABOUT_MAX_LENGTH) {
     return res.status(400).json({ message: `Please keep About under ${ABOUT_MAX_LENGTH} letters` });
   }
@@ -65,7 +104,10 @@ async function updateMyVenue(req, res) {
 
   venue.name = name.trim();
   venue.area = area;
-  venue.address = typeof address === 'string' ? address.trim() : '';
+  venue.address = addressText;
+  venue.latitude = lat;
+  venue.longitude = lng;
+  venue.locationAddress = locationText;
   venue.rent = rentValue;
   venue.minGuests = minValue;
   venue.maxGuests = maxValue;

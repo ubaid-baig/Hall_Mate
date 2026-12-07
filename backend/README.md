@@ -56,7 +56,7 @@ With the server running, open a second terminal tab:
 cd backend
 npm test
 ```
-It runs 135 checks (login, search, the whole booking flow, chat, uploads...) and prints `ok` or `FAIL` for each.
+It runs about 143 checks (login, search, the whole booking flow, chat, uploads...) and prints `ok` or `FAIL` for each.
 The test changes the data, so run `npm run seed` again afterwards.
 
 ### Share it with ngrok (another terminal)
@@ -170,10 +170,15 @@ There is no email service yet, so the forgot-password code is printed in the ser
 ### Lists — `/api/options` (no login)
 `GET /api/options` → `areas, venueTypes, featuresByType, filterAmenities, eventTypes, paymentMethods, bookingStatuses`
 
+### Pages (page, limit, meta)
+Every list (venues, bookings, chats, notifications) can be asked for page by page: add `?page=1&limit=10`.
+The answer then has a `meta` part: `{ page, limit, total, hasNext }`. `hasNext: true` = there is another page.
+No `page` = page 1, no `limit` = 50 (50 is also the most you can ask for).
+
 ### Venues 🔒 — `/api/venues`
 | Method | Address | Answer |
 |---|---|---|
-| GET | `/` with any of `?search=&type=&area=&date=2026-12-19&guests=&maxRent=&features=Parking,Generator&sort=price_low` | `count, venues` (live venues only) |
+| GET | `/` with any of `?search=&type=&area=&date=2026-12-19&guests=&maxRent=&features=Parking,Generator&sort=price_low` | `count, venues, meta` (live venues only) |
 | GET | `/:id` | `venue` |
 
 `sort` can be `price_low`, `price_high` or `newest` (default: best rated first). `date` keeps only venues that are free that day.
@@ -181,14 +186,14 @@ There is no email service yet, so the forgot-password code is printed in the ser
 ### Favourites 🔒 customer — `/api/favourites`
 | Method | Address | Answer |
 |---|---|---|
-| GET | `/` | `count, venues` |
+| GET | `/?type=Banquet` (type is optional) | `count, venues` |
 | POST | `/:venueId` | `isFavourite` (tap the heart: saves or removes) |
 
 ### Bookings 🔒 — `/api/bookings`
 | Method | Address | Who | Body |
 |---|---|---|---|
 | POST | `/` | customer | `venueId, eventType, eventDate, guests, amount` |
-| GET | `/?status=Requested` | both | (`status` is optional, `All` = everything) |
+| GET | `/?status=Requested&page=1&limit=10` | both | (`status` is optional, `All` = everything). Answer: `count, bookings, counts, meta` — `counts` = the number for each status chip |
 | GET | `/:id` | both | |
 | POST | `/:id/offer` | both, on their turn | `amount` |
 | POST | `/:id/accept` | both, on their turn | |
@@ -197,14 +202,14 @@ There is no email service yet, so the forgot-password code is printed in the ser
 | POST | `/:id/review` | customer, after the event | `rating` (1–5), `text` (up to 500 letters) |
 | POST | `/:id/complete` | manager, on/after the event day | (optional, the server does it by itself) |
 
-Every booking action answers with `message` and the updated `booking`.
+Every booking action answers with `message` and the updated `booking`. `GET /:id` and the actions also send `managerName` (the detail screens show it).
 
 ### Manager 🔒 manager — `/api/manager`
 | Method | Address | Body | Answer |
 |---|---|---|---|
 | GET | `/dashboard` | | `venue, stats, waitingForYou, unreadNotifications` |
 | GET | `/venue` | | `venue, features` (the 3 switches for this venue type) |
-| PUT | `/venue` | `name, area, address, rent, minGuests, maxGuests, about, features` | `venue` |
+| PUT | `/venue` | `name, area, address, latitude, longitude, locationAddress, rent, minGuests, maxGuests, about, features` | `venue` |
 | POST | `/venue/media` | form-data, field `files` (up to 10 photos/videos, 50 MB each) | `venue` |
 | PATCH | `/venue/media/:mediaId/cover` | | `venue` |
 | DELETE | `/venue/media/:mediaId` | | `venue` |
@@ -214,16 +219,18 @@ Every booking action answers with `message` and the updated `booking`.
 ### Chats 🔒 — `/api/chats`
 | Method | Address | Body | Answer |
 |---|---|---|---|
-| GET | `/` | | `count, chats` (newest first, with messages) |
+| GET | `/?search=shaan&page=1&limit=10` | | `count, chats, meta` (newest first, with messages). `search` = venue name (customer) or customer name (manager) |
 | POST | `/` | `bookingId` | `chat` (finds the chat for this booking, or makes a new one) |
 | GET | `/:id` | | `chat` (also marks it as read for you) |
 | PATCH | `/:id/read` | | `message` |
 | POST | `/:id/messages` | `text` | `chat` |
 
+Every `chat` also carries its booking: `bookingId, bookingCode, bookingDate, bookingStatus` (for the strip at the top of the chat room).
+
 ### Notifications 🔒 — `/api/notifications`
 | Method | Address | Answer |
 |---|---|---|
-| GET | `/` | `unreadCount, notifications` (newest first) |
+| GET | `/?page=1&limit=10` | `unreadCount, notifications, meta` (newest first) |
 | PATCH | `/:id/read` | `notification` |
 | PATCH | `/read-all` | `message` |
 
@@ -259,7 +266,7 @@ Photos and videos are served from `/uploads/...`. A `url` like `/uploads/venues/
 ```json
 {
   "id": "674a1f0c9b1e8a00123456cc", "name": "Royal Palm Banquet", "type": "Banquet", "area": "Gulshan-e-Iqbal",
-  "address": "Block 6, Rashid Minhas Road, Karachi", "rent": 250000, "minGuests": 120, "maxGuests": 400,
+  "address": "Block 6, Rashid Minhas Road, Karachi", "latitude": 24.9236, "longitude": 67.0876, "locationAddress": "Rashid Minhas Road, Block 6, Gulshan-e-Iqbal, Karachi", "rent": 250000, "minGuests": 120, "maxGuests": 400,
   "about": "...", "features": ["Family hall", "Generator"], "managerName": "Kamran Ali", "isLive": true,
   "coverUrl": "/uploads/venues/seed-v2-01.jpg", "rating": 4.5, "reviewCount": 2,
   "photoCount": 3, "videoCount": 0, "isFavourite": true, "bookedDates": [],

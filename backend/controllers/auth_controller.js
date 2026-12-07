@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User, Venue } = require('../models');
 const { userToJson } = require('../utils/formatters');
-const { isFilled } = require('../utils/validators');
+const { isFilled, isPakPhone } = require('../utils/validators');
 const { VENUE_TYPES } = require('../utils/options');
 
 function createToken(user) {
@@ -35,6 +35,10 @@ async function signUp(req, res) {
 
   if (!email.includes('@')) {
     return res.status(400).json({ message: 'Please enter a valid email' });
+  }
+
+  if (!isPakPhone(phone)) {
+    return res.status(400).json({ message: 'Phone must be +92 and then 10 digits, like +92 300 1234567' });
   }
 
   if (password.length < 8) {
@@ -127,8 +131,8 @@ async function updateMe(req, res) {
   }
 
   if (phone !== undefined) {
-    if (!isFilled(phone)) {
-      return res.status(400).json({ message: 'Phone number cannot be empty' });
+    if (!isPakPhone(phone)) {
+      return res.status(400).json({ message: 'Phone must be +92 and then 10 digits, like +92 300 1234567' });
     }
     req.user.phone = phone.trim();
   }
@@ -187,22 +191,24 @@ async function forgotPassword(req, res) {
     return res.status(400).json({ message: 'Please enter your email' });
   }
 
-  const answer = { message: 'If this email has an account, a 6-digit code has been sent' };
-
   const user = await User.findOne({ email: email.toLowerCase().trim() }).select('+resetCode +resetCodeExpiresAt');
 
-  if (user) {
-    const code = String(crypto.randomInt(100000, 1000000));
-    user.resetCode = await bcrypt.hash(code, 10);
-    user.resetCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await user.save();
-
-    console.log(`Password reset code for ${user.email}: ${code}`);
-    if (process.env.NODE_ENV !== 'production') {
-      answer.devCode = code;
-    }
+  // Sign up already tells when an email is taken, so we can say it here too
+  if (!user) {
+    return res.status(404).json({ message: 'No Hall Mate account uses this email. Check it, or create an account' });
   }
 
+  const code = String(crypto.randomInt(100000, 1000000));
+  user.resetCode = await bcrypt.hash(code, 10);
+  user.resetCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save();
+
+  console.log(`Password reset code for ${user.email}: ${code}`);
+
+  const answer = { message: 'A 6-digit code has been made for this email' };
+  if (process.env.NODE_ENV !== 'production') {
+    answer.devCode = code;
+  }
   res.json(answer);
 }
 

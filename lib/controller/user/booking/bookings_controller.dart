@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/controller/shared/auth_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/controller/shared/nav_controller.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/view/user/booking/booking_confirmed_screen.dart';
@@ -10,8 +14,7 @@ import 'package:hall_mate/view/user/booking/payment_screen.dart';
 import 'package:hall_mate/view/user/booking/write_review_screen.dart';
 
 class BookingsController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
-  final AuthController auth = Get.find<AuthController>();
+  final ApiController api = ApiController();
 
   // The chips. Each one (except All) is a status.
   // The manager's Requests screen uses the same list.
@@ -26,49 +29,86 @@ class BookingsController extends GetxController {
 
   RxInt selectedFilterIndex = 0.obs;
 
+  RxList<BookingModel> bookings = <BookingModel>[].obs;
+  RxBool isLoading = false.obs;
+
+  // Chips ke number server bhejta hai: {All: 4, Requested: 1, ...}
+  RxMap<String, int> counts = <String, int>{}.obs;
+
+  // Page by page (weather app jaisa)
+  int page = 1;
+  bool hasNext = true;
+  int callNumber = 0; // har API call ka number (purane jawab pehchanne ke liye)
+  ScrollController scrollController = ScrollController();
+
+  @override
+  void onInit() {
+    scrollController.addListener(() {
+      if (!scrollController.hasClients) return;
+      if (scrollController.position.extentAfter < 150 && hasNext) {
+        loadBookings();
+      }
+    });
+    loadBookings(reset: true);
+    refreshTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      refreshLiveData();
+    });
+    super.onInit();
+  }
+
+  // Chip tap -> usi status ki bookings API se (page 1 se)
   void selectFilter(int index) {
     selectedFilterIndex.value = index;
+    loadBookings(reset: true);
   }
 
-  // Only the bookings of the logged-in customer
-  List<BookingModel> myBookings() {
-    return data.bookingsOfCustomer(auth.userName());
-  }
-
-  // The number on a chip: how many bookings have that status
-  String countFor(int index) {
-    if (index == 0) {
-      return '${myBookings().length}';
+  // GET /api/bookings?status=Requested&page=1&limit=10
+  Future<void> loadBookings({bool reset = false}) async {
+    if (reset) {
+      bookings.clear();
+      page = 1;
+      hasNext = true;
+      isLoading.value = false; // naya filter: purani request ka intezar nahi
     }
-    int count = 0;
-    for (var booking in myBookings()) {
-      if (booking.status == filters[index]) {
-        count = count + 1;
+    if (isLoading.value || !hasNext) return;
+
+    Map<String, String> queryParams = {'page': '$page', 'limit': '10'};
+    if (selectedFilterIndex.value != 0) {
+      queryParams.addAll({'status': filters[selectedFilterIndex.value]});
+    }
+
+    isLoading.value = true;
+    callNumber = callNumber + 1;
+    final int myCall = callNumber;
+    var response = await api.get(
+      url: ApiConstants.bookingsApi,
+      isToken: true,
+      queryParams: queryParams,
+    );
+    if (myCall != callNumber) return; // beech mein naya filter aa gaya, yeh purana jawab hai
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      for (var item in json['bookings']) {
+        bookings.add(BookingModel.fromJson(item));
       }
+      // counts ek Map hai: har key ka number int mein
+      Map<String, int> newCounts = {};
+      json['counts'].forEach((key, value) {
+        newCounts[key] = value;
+      });
+      counts.assignAll(newCounts);
+
+      hasNext = json['meta']['hasNext'];
+      page++;
     }
-    return '$count';
+    isLoading.value = false;
   }
 
-  // The numbers of all the chips at once.
-  // The screen reads them inside its Obx, so they update when a booking changes.
+  // The numbers of all the chips at once (server ke counts se)
   List<String> allCounts() {
-    List<String> counts = [];
-    for (int i = 0; i < filters.length; i++) {
-      counts.add(countFor(i));
-    }
-    return counts;
-  }
-
-  // Only the bookings of the selected chip (or all of them)
-  List<BookingModel> filteredBookings() {
-    if (selectedFilterIndex.value == 0) {
-      return myBookings();
-    }
-    List<BookingModel> result = [];
-    for (var booking in myBookings()) {
-      if (booking.status == filters[selectedFilterIndex.value]) {
-        result.add(booking);
-      }
+    List<String> result = [];
+    for (var status in filters) {
+      result.add('${counts[status] ?? 0}');
     }
     return result;
   }
@@ -76,8 +116,7 @@ class BookingsController extends GetxController {
   // ── What one booking card says ──
 
   MediaModel photoOf(BookingModel booking) {
-    final VenueModel venue = data.venueById(booking.venueId);
-    return venue.coverOrPlaceholder();
+    return booking.venueCover();
   }
 
   // "Sat 19 Dec 2026 · Walima · 300 guests"
@@ -124,16 +163,63 @@ class BookingsController extends GetxController {
         (booking.status == 'Completed' && !booking.isReviewed);
   }
 
-  // Opens the right screen for this booking
-  void openBooking(BookingModel booking) {
+  // Sahi screen kholo. Wapas aane par list taaza (status badal gaya ho sakta hai).
+  Future<void> openBooking(BookingModel booking) async {
     if (booking.status == 'Accepted') {
-      Get.to(() => PaymentScreen(bookingId: booking.id));
+      await Get.to(() => PaymentScreen(bookingId: booking.id));
     } else if (booking.status == 'Confirmed') {
-      Get.to(() => BookingConfirmedScreen(bookingId: booking.id));
+      await Get.to(() => BookingConfirmedScreen(bookingId: booking.id));
     } else if (booking.status == 'Completed' && !booking.isReviewed) {
-      Get.to(() => WriteReviewScreen(bookingId: booking.id));
+      await Get.to(() => WriteReviewScreen(bookingId: booking.id));
     } else {
-      Get.to(() => BookingDetailScreen(bookingId: booking.id));
+      await Get.to(() => BookingDetailScreen(bookingId: booking.id));
     }
+    loadBookings(reset: true);
+  }
+
+  @override
+  void onClose() {
+    refreshTimer?.cancel();
+    scrollController.dispose();
+    super.onClose();
+  }
+
+  Timer? refreshTimer;
+  bool isRefreshing = false;
+
+  Future<void> refreshLiveData() async {
+    if (isRefreshing || isLoading.value) return;
+    if (!Get.isRegistered<NavController>()) return;
+    if (Get.find<NavController>().currentIndex.value != 2) return;
+    isRefreshing = true;
+    final int myCall = callNumber;
+    final int size = bookings.length > 50 ? 50 : (bookings.length > 10 ? bookings.length : 10);
+    Map<String, String> queryParams = {'page': '1', 'limit': '$size'};
+    if (selectedFilterIndex.value != 0) {
+      queryParams.addAll({'status': filters[selectedFilterIndex.value]});
+    }
+    var response = await api.get(
+      url: ApiConstants.bookingsApi,
+      isToken: true,
+      queryParams: queryParams,
+    );
+    isRefreshing = false;
+    if (isLoading.value || myCall != callNumber) return;
+    if (response.$1 != 200) return;
+
+    var json = ApiController.readJson(response.$2);
+    List<BookingModel> fresh = [];
+    for (var item in json['bookings']) {
+      fresh.add(BookingModel.fromJson(item));
+    }
+    if (size == 50 && bookings.length > 50) {
+      fresh.addAll(bookings.sublist(50));
+    }
+    bookings.assignAll(fresh);
+    Map<String, int> newCounts = {};
+    json['counts'].forEach((key, value) {
+      newCounts[key] = value;
+    });
+    counts.assignAll(newCounts);
   }
 }

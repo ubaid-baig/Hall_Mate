@@ -1,29 +1,97 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
 import 'package:hall_mate/model/chat_model.dart';
 
 class ChatRoomController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
+  final ApiController api = ApiController();
+  final String chatId;
+
+  ChatRoomController(this.chatId);
+
+  Rx<ChatModel> chat = ChatModel.empty('').obs;
+  RxBool isLoading = true.obs;
 
   // The text the customer types at the bottom
   TextEditingController messageController = TextEditingController();
 
-  // Called by the send button (and the keyboard's send key).
-  // The message goes to the server, so the manager sees it,
-  // and she gets a "New message" notification.
-  Future<void> sendMessage(ChatModel chat) async {
+  @override
+  void onInit() {
+    loadChat();
+    refreshTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      refreshLiveData();
+    });
+    super.onInit();
+  }
+
+  // GET /api/chats/:id -> saare messages (server isi waqt read bhi mark karta hai)
+  // Refresh button bhi yahi chalata hai, naye messages dekhne ke liye
+  Future<void> loadChat() async {
+    var response = await api.get(
+      url: '${ApiConstants.chatsApi}/$chatId',
+      isToken: true,
+    );
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 200) {
+      chat.value = ChatModel.fromJson(json['chat']);
+    } else {
+      Get.snackbar('Chat', '${json['message']}');
+    }
+    isLoading.value = false;
+  }
+
+  // POST /api/chats/:id/messages {text}
+  // Jawab mein poori chat aati hai (doosri taraf ke naye messages bhi)
+  Future<void> sendMessage() async {
     final String text = messageController.text.trim();
     if (text.isEmpty) {
-      return; // nothing typed, nothing to send
+      return; // kuch likha hi nahi
     }
     messageController.clear();
-    await data.sendMessage(chat, text, false);
+    sendCount = sendCount + 1;
+
+    var response = await api.post(
+      url: '${ApiConstants.chatsApi}/$chatId/messages',
+      isToken: true,
+      body: {'text': text},
+    );
+    var json = ApiController.readJson(response.$2);
+    if (response.$1 == 201) {
+      chat.value = ChatModel.fromJson(json['chat']);
+    } else {
+      messageController.text = text; // nahi gaya to likha hua wapas
+      Get.snackbar('Not sent', '${json['message']}');
+    }
   }
 
   @override
   void onClose() {
+    refreshTimer?.cancel();
     messageController.dispose();
     super.onClose();
+  }
+
+  Timer? refreshTimer;
+  bool isRefreshing = false;
+  int sendCount = 0;
+  String lastBody = '';
+
+  Future<void> refreshLiveData() async {
+    if (isRefreshing || isLoading.value) return;
+    isRefreshing = true;
+    final int mySend = sendCount;
+    var response = await api.get(
+      url: '${ApiConstants.chatsApi}/$chatId',
+      isToken: true,
+    );
+    isRefreshing = false;
+    if (mySend != sendCount) return;
+    if (response.$1 != 200 || response.$2 == lastBody) return;
+    lastBody = response.$2;
+    var json = ApiController.readJson(response.$2);
+    chat.value = ChatModel.fromJson(json['chat']);
   }
 }

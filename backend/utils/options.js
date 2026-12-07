@@ -25,7 +25,14 @@ const OPEN_STATUSES = ['Requested', 'Negotiating'];
 // A date is taken once a booking for it is accepted, paid or done
 const DATE_TAKEN_STATUSES = ['Accepted', 'Confirmed', 'Completed'];
 
+// Venue form: the same numbers as in VenueFormController
+const ADDRESS_MIN_LENGTH = 10;
+const ABOUT_MIN_LENGTH = 30;
+
+const KARACHI_BOUNDS = { minLat: 24.70, maxLat: 25.30, minLng: 66.60, maxLng: 67.60 };
+const LOCATION_ADDRESS_MAX_LENGTH = 200;
 const ABOUT_MAX_LENGTH = 600;
+
 const REVIEW_MAX_LENGTH = 500;
 const MESSAGE_MAX_LENGTH = 2000;
 
@@ -39,6 +46,10 @@ module.exports = {
   BOOKING_STATUSES,
   OPEN_STATUSES,
   DATE_TAKEN_STATUSES,
+  ADDRESS_MIN_LENGTH,
+  ABOUT_MIN_LENGTH,
+  KARACHI_BOUNDS,
+  LOCATION_ADDRESS_MAX_LENGTH,
   ABOUT_MAX_LENGTH,
   REVIEW_MAX_LENGTH,
   MESSAGE_MAX_LENGTH,

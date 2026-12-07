@@ -6,16 +6,16 @@ import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/shared/auth_controller.dart';
 
 class SignUpScreen extends StatelessWidget {
-  const SignUpScreen({super.key});
+  SignUpScreen({super.key});
+
+  // Made once in main.dart. This screen only finds it.
+  final AuthController controller = Get.find<AuthController>();
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // AuthController controller = Get.put(AuthController());
-    final AuthController controller = Get.find<AuthController>();
-
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
@@ -31,7 +31,9 @@ class SignUpScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 GestureDetector(
-                  onTap: () {Get.back();},
+                  onTap: () {
+                    Get.back();
+                  },
                   child: Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
@@ -60,7 +62,6 @@ class SignUpScreen extends StatelessWidget {
 
                 // The two role cards. Obx rebuilds them when isVenueManager changes.
                 Obx(() {
-                  // Read the value once here, then use it for both cards.
                   final bool isManager = controller.isVenueManager.value;
 
                   return Row(
@@ -216,7 +217,9 @@ class SignUpScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {controller.selectVenueType('Ballroom');},
+                              onTap: () {
+                                controller.selectVenueType('Ballroom');
+                              },
                               child: Container(
                                 height: 44,
                                 decoration: BoxDecoration(
@@ -246,7 +249,9 @@ class SignUpScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {controller.selectVenueType('Banquet');},
+                              onTap: () {
+                                controller.selectVenueType('Banquet');
+                              },
                               child: Container(
                                 height: 44,
                                 decoration: BoxDecoration(
@@ -276,7 +281,9 @@ class SignUpScreen extends StatelessWidget {
                           const SizedBox(width: 8),
                           Expanded(
                             child: GestureDetector(
-                              onTap: () {controller.selectVenueType('Outdoor');},
+                              onTap: () {
+                                controller.selectVenueType('Outdoor');
+                              },
                               child: Container(
                                 height: 44,
                                 decoration: BoxDecoration(
@@ -315,7 +322,7 @@ class SignUpScreen extends StatelessWidget {
                       Text('Venue name', style: AppTextStyles.titleSmall()),
                       SizedBox(height: sh * 0.01),
                       TextField(
-                    controller: controller.venueNameController,
+                        controller: controller.venueNameController,
                         textInputAction: TextInputAction.next,
                         style: AppTextStyles.bodyLarge(),
                         decoration: InputDecoration(
@@ -350,7 +357,7 @@ class SignUpScreen extends StatelessWidget {
                 Text('Full name', style: AppTextStyles.titleSmall()),
                 SizedBox(height: sh * 0.01),
                 TextField(
-                    controller: controller.nameController,
+                  controller: controller.nameController,
                   keyboardType: TextInputType.name,
                   textInputAction: TextInputAction.next,
                   style: AppTextStyles.bodyLarge(),
@@ -383,7 +390,7 @@ class SignUpScreen extends StatelessWidget {
                 Text('Email', style: AppTextStyles.titleSmall()),
                 SizedBox(height: sh * 0.01),
                 TextField(
-                    controller: controller.emailController,
+                  controller: controller.emailController,
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   style: AppTextStyles.bodyLarge(),
@@ -416,19 +423,33 @@ class SignUpScreen extends StatelessWidget {
                 Text('Phone number', style: AppTextStyles.titleSmall()),
                 SizedBox(height: sh * 0.01),
                 TextField(
-                    controller: controller.phoneController,
+                  controller: controller.phoneController,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
+                  // +92 is fixed in front, so only 10 digits are typed
+                  maxLength: 10,
                   style: AppTextStyles.bodyLarge(),
                   decoration: InputDecoration(
+                    counterText: '',
                     filled: true,
                     fillColor: colors.bgScreen,
-                    prefixIcon: Icon(
-                      Icons.phone_outlined,
-                      size: 20,
-                      color: colors.textMuted,
+                    // The icon and "+92" sit inside the field and can't be deleted
+                    prefixIcon: Padding(
+                      padding: const EdgeInsets.only(left: 12, right: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 20,
+                            color: colors.textMuted,
+                          ),
+                          const SizedBox(width: 8),
+                          Text('+92', style: AppTextStyles.bodyLarge()),
+                        ],
+                      ),
                     ),
-                    hintText: '+92 3XX XXXXXXX',
+                    hintText: '3XX XXXXXXX',
                     hintStyle: AppTextStyles.bodyLarge(
                       color: colors.textMuted,
                     ),
@@ -452,7 +473,11 @@ class SignUpScreen extends StatelessWidget {
                       () => TextField(
                     controller: controller.passwordController,
                     textInputAction: TextInputAction.done,
-                    obscureText: controller.isObscure.value,
+                    // Done on the keyboard = tap on "Create account"
+                    onSubmitted: (text) {
+                      controller.signUp();
+                    },
+                    obscureText: controller.isSignUpObscure.value,
                     style: AppTextStyles.bodyLarge(),
                     decoration: InputDecoration(
                       filled: true,
@@ -463,9 +488,9 @@ class SignUpScreen extends StatelessWidget {
                         color: colors.textMuted,
                       ),
                       suffixIcon: IconButton(
-                        onPressed: controller.toggleObscure,
+                        onPressed: controller.toggleSignUpObscure,
                         icon: Icon(
-                          controller.isObscure.value
+                          controller.isSignUpObscure.value
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
                           color: colors.textMuted,
@@ -491,43 +516,45 @@ class SignUpScreen extends StatelessWidget {
                 SizedBox(height: sh * 0.02),
 
                 // The setup note is about venues, so only a venue manager sees it.
-                Obx(() {
-                  if (!controller.isVenueManager.value) {
-                    return const SizedBox();
-                  }
+                // Obx(() {
+                //   if (!controller.isVenueManager.value) {
+                //     return const SizedBox();
+                //   }
+                //
+                //   return Column(
+                //     children: [
+                //       Container(
+                //         width: double.infinity,
+                //         padding: const EdgeInsets.all(14),
+                //         decoration: BoxDecoration(
+                //           color: colors.accentSoft,
+                //           borderRadius: BorderRadius.circular(14),
+                //         ),
+                //         child: Row(
+                //           children: [
+                //             Icon(
+                //               Icons.verified_user_outlined,
+                //               size: 20,
+                //               color: colors.accentStrongInk,
+                //             ),
+                //             const SizedBox(width: 10),
+                //             Expanded(
+                //               child: Text(
+                //                 'Your venue stays hidden from search until you finish the setup: the venue details and at least one photo.',
+                //                 style: AppTextStyles.bodySmall(
+                //                   color: colors.accentInk,
+                //                 ),
+                //               ),
+                //             ),
+                //           ],
+                //         ),
+                //       ),
+                //       SizedBox(height: sh * 0.025),
+                //     ],
+                //   );
+                // }),
 
-                  return Column(
-                    children: [
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: colors.accentSoft,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 20,
-                              color: colors.accentStrongInk,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Your venue stays hidden from search until you finish the setup: the venue details and at least one photo.',
-                                style: AppTextStyles.bodySmall(
-                                  color: colors.accentInk,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: sh * 0.025),
-                    ],
-                  );
-                }),
+                SizedBox(height: sh * 0.025),
 
                 SizedBox(
                   width: double.infinity,
@@ -543,10 +570,22 @@ class SignUpScreen extends StatelessWidget {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: Text(
-                      'Create account',
-                      style: AppTextStyles.labelButton(
-                        color: colors.textOnPrimary,
+                    // Obx: server ke jawab tak button par loader
+                    child: Obx(
+                          () => controller.isLoading.value
+                          ? SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: colors.textOnPrimary,
+                        ),
+                      )
+                          : Text(
+                        'Create account',
+                        style: AppTextStyles.labelButton(
+                          color: colors.textOnPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -563,7 +602,9 @@ class SignUpScreen extends StatelessWidget {
                       ),
                     ),
                     TextButton(
-                      onPressed: (){Get.back();},
+                      onPressed: () {
+                        Get.back();
+                      },
                       child: Text(
                         'Log in',
                         style: AppTextStyles.titleSmall(

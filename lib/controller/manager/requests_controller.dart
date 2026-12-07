@@ -1,16 +1,18 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
-import 'package:hall_mate/controller/shared/auth_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/controller/manager/manager_nav_controller.dart';
+import 'package:hall_mate/constants/api_constants.dart';
+import 'package:hall_mate/controller/shared/api_controller.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
 import 'package:hall_mate/view/manager/requests/request_detail_screen.dart';
 
-// The manager's Requests tab. It works like the customer's
-// BookingsController: the same chips, the same counting,
-// only the bookings are the venue's instead of the customer's.
+// The manager's Requests tab. Customer ki My Bookings jaisa,
+// bas server isi manager ke venue ki bookings bhejta hai.
 class RequestsController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
-  final AuthController auth = Get.find<AuthController>();
+  final ApiController api = ApiController();
 
   List<String> filters = [
     'All',
@@ -23,53 +25,85 @@ class RequestsController extends GetxController {
 
   RxInt selectedFilterIndex = 0.obs;
 
+  RxList<BookingModel> bookings = <BookingModel>[].obs;
+  RxBool isLoading = false.obs;
+  RxMap<String, int> counts = <String, int>{}.obs; // chips ke number (server se)
+
+  int page = 1;
+  bool hasNext = true;
+  int callNumber = 0; // har API call ka number (purane jawab pehchanne ke liye)
+  ScrollController scrollController = ScrollController();
+
+  @override
+  void onInit() {
+    scrollController.addListener(() {
+      if (!scrollController.hasClients) return;
+      if (scrollController.position.extentAfter < 150 && hasNext) {
+        loadBookings();
+      }
+    });
+    loadBookings(reset: true);
+    refreshTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
+      refreshLiveData();
+    });
+    super.onInit();
+  }
+
+  // Chip tap -> us status ki requests API se
   void selectFilter(int index) {
     selectedFilterIndex.value = index;
+    loadBookings(reset: true);
   }
 
-  // Only the bookings of the logged-in manager's venue
-  List<BookingModel> venueBookings() {
-    return data.bookingsOfVenue(auth.venueId());
-  }
-
-  String countFor(int index) {
-    if (index == 0) {
-      return '${venueBookings().length}';
+  // GET /api/bookings?status=...&page=1&limit=10
+  Future<void> loadBookings({bool reset = false}) async {
+    if (reset) {
+      bookings.clear();
+      page = 1;
+      hasNext = true;
+      isLoading.value = false; // naya filter: purani request ka intezar nahi
     }
-    int count = 0;
-    for (var booking in venueBookings()) {
-      if (booking.status == filters[index]) {
-        count = count + 1;
+    if (isLoading.value || !hasNext) return;
+
+    Map<String, String> queryParams = {'page': '$page', 'limit': '10'};
+    if (selectedFilterIndex.value != 0) {
+      queryParams.addAll({'status': filters[selectedFilterIndex.value]});
+    }
+
+    isLoading.value = true;
+    callNumber = callNumber + 1;
+    final int myCall = callNumber;
+    var response = await api.get(
+      url: ApiConstants.bookingsApi,
+      isToken: true,
+      queryParams: queryParams,
+    );
+    if (myCall != callNumber) return; // beech mein naya filter aa gaya, yeh purana jawab hai
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      for (var item in json['bookings']) {
+        bookings.add(BookingModel.fromJson(item));
       }
+      Map<String, int> newCounts = {};
+      json['counts'].forEach((key, value) {
+        newCounts[key] = value;
+      });
+      counts.assignAll(newCounts);
+
+      hasNext = json['meta']['hasNext'];
+      page++;
     }
-    return '$count';
+    isLoading.value = false;
   }
 
-  // The numbers of all the chips at once (read inside the Obx)
   List<String> allCounts() {
-    List<String> counts = [];
-    for (int i = 0; i < filters.length; i++) {
-      counts.add(countFor(i));
-    }
-    return counts;
-  }
-
-  List<BookingModel> filteredBookings() {
-    if (selectedFilterIndex.value == 0) {
-      return venueBookings();
-    }
-    List<BookingModel> result = [];
-    for (var booking in venueBookings()) {
-      if (booking.status == filters[selectedFilterIndex.value]) {
-        result.add(booking);
-      }
+    List<String> result = [];
+    for (var status in filters) {
+      result.add('${counts[status] ?? 0}');
     }
     return result;
   }
 
-  // ── What one request card says ──
-
-  // "Sat 19 Dec 2026 · Walima · 300 guests"
   String detailsText(BookingModel booking) {
     return '${AppFormat.dateWithYear(booking.eventDate)} · '
         '${booking.eventType} · ${booking.guests} guests';
@@ -105,7 +139,55 @@ class RequestsController extends GetxController {
     return booking.isManagerTurn();
   }
 
-  void openRequest(BookingModel booking) {
-    Get.to(() => RequestDetailScreen(bookingId: booking.id));
+  // Request kholo. Wapas aane par list taaza.
+  Future<void> openRequest(BookingModel booking) async {
+    await Get.to(() => RequestDetailScreen(bookingId: booking.id));
+    loadBookings(reset: true);
+  }
+
+  @override
+  void onClose() {
+    refreshTimer?.cancel();
+    scrollController.dispose();
+    super.onClose();
+  }
+
+  Timer? refreshTimer;
+  bool isRefreshing = false;
+
+  Future<void> refreshLiveData() async {
+    if (isRefreshing || isLoading.value) return;
+    if (!Get.isRegistered<ManagerNavController>()) return;
+    if (Get.find<ManagerNavController>().currentIndex.value != 1) return;
+    isRefreshing = true;
+    final int myCall = callNumber;
+    final int size = bookings.length > 50 ? 50 : (bookings.length > 10 ? bookings.length : 10);
+    Map<String, String> queryParams = {'page': '1', 'limit': '$size'};
+    if (selectedFilterIndex.value != 0) {
+      queryParams.addAll({'status': filters[selectedFilterIndex.value]});
+    }
+    var response = await api.get(
+      url: ApiConstants.bookingsApi,
+      isToken: true,
+      queryParams: queryParams,
+    );
+    isRefreshing = false;
+    if (isLoading.value || myCall != callNumber) return;
+    if (response.$1 != 200) return;
+
+    var json = ApiController.readJson(response.$2);
+    List<BookingModel> fresh = [];
+    for (var item in json['bookings']) {
+      fresh.add(BookingModel.fromJson(item));
+    }
+    if (size == 50 && bookings.length > 50) {
+      fresh.addAll(bookings.sublist(50));
+    }
+    bookings.assignAll(fresh);
+    Map<String, int> newCounts = {};
+    json['counts'].forEach((key, value) {
+      newCounts[key] = value;
+    });
+    counts.assignAll(newCounts);
   }
 }

@@ -4,11 +4,9 @@ import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/manager/dashboard_controller.dart';
 import 'package:hall_mate/controller/manager/requests_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 import 'package:hall_mate/model/venue_model.dart';
 import 'package:hall_mate/utils/app_format.dart';
-import 'package:hall_mate/view/manager/dashboard/manager_notifications_screen.dart';
-import 'package:hall_mate/view/manager/venue/media_manager_screen.dart';
 import 'package:hall_mate/widgets/manager/manage_card.dart';
 import 'package:hall_mate/widgets/manager/request_card.dart';
 import 'package:hall_mate/widgets/manager/stat_card.dart';
@@ -36,10 +34,16 @@ class DashboardScreen extends StatelessWidget {
             top: sh * 0.02,
             bottom: sh * 0.03,
           ),
-          // Obx: every number follows the shared bookings list
+          // Obx: saare numbers server ke (GET /api/manager/dashboard)
           child: Obx(() {
-            final VenueModel venue = controller.venue();
-            final List<BookingModel> waiting = controller.waitingForMe();
+            if (controller.isLoading.value) {
+              return const Padding(
+                padding: EdgeInsets.only(top: 80),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final VenueModel venue = controller.venue.value;
+            final List<BookingModel> waiting = controller.waiting;
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,7 +103,7 @@ class DashboardScreen extends StatelessWidget {
                       children: [
                         GestureDetector(
                           onTap: () {
-                            Get.to(() => const ManagerNotificationsScreen());
+                            controller.openNotifications();
                           },
                           child: Container(
                             width: 44,
@@ -221,21 +225,21 @@ class DashboardScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: StatCard(
-                        value: '${controller.newRequests()}',
+                        value: '${controller.newRequests.value}',
                         label: 'New requests',
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: StatCard(
-                        value: '${controller.negotiating()}',
+                        value: '${controller.negotiating.value}',
                         label: 'Negotiating',
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: StatCard(
-                        value: '${controller.upcoming()}',
+                        value: '${controller.upcoming.value}',
                         label: 'Upcoming',
                       ),
                     ),
@@ -266,7 +270,7 @@ class DashboardScreen extends StatelessWidget {
                         title: 'Photos & videos',
                         subtitle: venue.mediaCountText(),
                         onTap: () {
-                          Get.to(() => const MediaManagerScreen(isSetup: false));
+                          controller.openMedia();
                         },
                       ),
                     ),
@@ -320,7 +324,7 @@ class DashboardScreen extends StatelessWidget {
                         buttonText: requestsController.buttonText(booking),
                         isButtonFilled: requestsController.isButtonFilled(booking),
                         onPressed: () {
-                          requestsController.openRequest(booking);
+                          controller.openRequest(booking);
                         },
                       ),
                     );

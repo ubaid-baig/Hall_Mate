@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/controller/shared/auth_controller.dart';
-import 'package:get/get.dart';
 
+// Forgot password, step 1 of 2: the email the code is sent to
 class ForgotPasswordScreen extends StatelessWidget {
-  const ForgotPasswordScreen({super.key});
+  ForgotPasswordScreen({super.key});
+
+  // Made once in main.dart. This screen only finds it.
+  final AuthController controller = Get.find<AuthController>();
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // AuthController controller = Get.put(AuthController());
-    final AuthController controller = Get.find<AuthController>();
-
     return Scaffold(
       backgroundColor: colors.bgSurface,
       body: SafeArea(
@@ -28,7 +29,9 @@ class ForgotPasswordScreen extends StatelessWidget {
               child: Row(
                 children: [
                   GestureDetector(
-                    onTap: () {Get.back();},
+                    onTap: () {
+                      Get.back();
+                    },
                     child: Icon(
                       Icons.arrow_back,
                       size: 24,
@@ -60,7 +63,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Icon(
-                          Icons.lock_outline_rounded,
+                          Icons.mail_outline_rounded,
                           size: 26,
                           color: colors.primaryInk,
                         ),
@@ -70,136 +73,33 @@ class ForgotPasswordScreen extends StatelessWidget {
                       Text('Reset your password', style: AppTextStyles.h2()),
                       SizedBox(height: sh * 0.008),
                       Text(
-                        'We sent a 6-digit code to ali•••@email.com. Enter it below, then choose a new password.',
+                        'Enter the email of your Hall Mate account. We\'ll send a 6-digit code to it.',
                         style: AppTextStyles.bodyMedium(
                           color: colors.textSecondary,
                         ),
                       ),
                       SizedBox(height: sh * 0.025),
 
-                      Row(
-                        children: [0, 1, 2, 3, 4, 5].map((index) {
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(
-                                right: index == 5 ? 0 : 8,
-                              ),
-                              child: TextField(
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.next,
-                                textAlign: TextAlign.center,
-                                maxLength: 1,
-                                style: AppTextStyles.h3(),
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  filled: true,
-                                  fillColor: colors.bgScreen,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    vertical: 14,
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(
-                                      color: colors.borderStrong,
-                                    ),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(12),
-                                    borderSide: BorderSide(
-                                      color: colors.primaryBorder,
-                                      width: 2,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      SizedBox(height: sh * 0.012),
-
-                      RichText(
-                        text: TextSpan(
-                          style: AppTextStyles.bodySmall(
-                            color: colors.textMuted,
-                          ),
-                          children: [
-                            const TextSpan(text: 'Didn\'t get it? '),
-                            TextSpan(
-                              text: 'Resend in 0:42',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: colors.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      SizedBox(height: sh * 0.025),
-
-                      Text('New password', style: AppTextStyles.titleSmall()),
-                      SizedBox(height: sh * 0.01),
-                      Obx(
-                        () => TextField(
-                          textInputAction: TextInputAction.next,
-                          obscureText: controller.isObscure.value,
-                          style: AppTextStyles.bodyLarge(),
-                          decoration: InputDecoration(
-                            filled: true,
-                            fillColor: colors.bgScreen,
-                            prefixIcon: Icon(
-                              Icons.lock_outline_rounded,
-                              size: 20,
-                              color: colors.textMuted,
-                            ),
-                            suffixIcon: IconButton(
-                              onPressed: controller.toggleObscure,
-                              icon: Icon(
-                                controller.isObscure.value
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                color: colors.textMuted,
-                              ),
-                            ),
-                            hintText: 'At least 8 characters',
-                            hintStyle: AppTextStyles.bodyLarge(
-                              color: colors.textMuted,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: colors.borderStrong,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide(
-                                color: colors.primaryBorder,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: sh * 0.02),
-
-                      Text(
-                        'Confirm password',
-                        style: AppTextStyles.titleSmall(),
-                      ),
+                      Text('Email', style: AppTextStyles.titleSmall()),
                       SizedBox(height: sh * 0.01),
                       TextField(
+                        controller: controller.forgotEmailController,
+                        keyboardType: TextInputType.emailAddress,
                         textInputAction: TextInputAction.done,
-                        obscureText: true,
+                        // Done on the keyboard = tap on "Send code"
+                        onSubmitted: (text) {
+                          controller.submitEmail();
+                        },
                         style: AppTextStyles.bodyLarge(),
                         decoration: InputDecoration(
                           filled: true,
                           fillColor: colors.bgScreen,
                           prefixIcon: Icon(
-                            Icons.lock_outline_rounded,
+                            Icons.email_outlined,
                             size: 20,
                             color: colors.textMuted,
                           ),
-                          hintText: 'Repeat your new password',
+                          hintText: 'you@example.com',
                           hintStyle: AppTextStyles.bodyLarge(
                             color: colors.textMuted,
                           ),
@@ -236,12 +136,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                 height: (sh * 0.065).clamp(48.0, 58.0),
                 child: ElevatedButton(
                   onPressed: () {
-                    // Later (API): send the code and the new password first
-                    Get.back();
-                    Get.snackbar(
-                      'Password reset',
-                      'You can now log in with your new password',
-                    );
+                    controller.submitEmail();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors.primary,
@@ -250,10 +145,22 @@ class ForgotPasswordScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: Text(
-                    'Reset password',
-                    style: AppTextStyles.labelButton(
-                      color: colors.textOnPrimary,
+                  // Obx: loader while the server makes the code
+                  child: Obx(
+                        () => controller.isLoading.value
+                        ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: colors.textOnPrimary,
+                      ),
+                    )
+                        : Text(
+                      'Send code',
+                      style: AppTextStyles.labelButton(
+                        color: colors.textOnPrimary,
+                      ),
                     ),
                   ),
                 ),

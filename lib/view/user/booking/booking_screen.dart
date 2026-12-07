@@ -4,7 +4,7 @@ import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
 import 'package:hall_mate/widgets/user/booking/booking_card.dart';
 import 'package:hall_mate/controller/user/booking/bookings_controller.dart';
-import 'package:hall_mate/model/booking_model.dart';
+import 'package:hall_mate/model/offer_model.dart';
 
 // This is the "My bookings" tab.
 class BookingScreen extends StatelessWidget {
@@ -122,7 +122,12 @@ class BookingScreen extends StatelessWidget {
             Expanded(
               // Obx: the list changes when a chip is tapped
               child: Obx(() {
-                final List<BookingModel> list = controller.filteredBookings();
+                final List<BookingModel> list = controller.bookings;
+
+                // Pehli baar load ho rahi hai -> loader
+                if (controller.isLoading.value && list.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
                 if (list.isEmpty) {
                   return Padding(
@@ -135,9 +140,12 @@ class BookingScreen extends StatelessWidget {
                 }
 
                 return SingleChildScrollView(
+                // Neeche pohanchne par agla page (controller ka listener)
+                controller: controller.scrollController,
                 child: Column(
                   // API: one card for every booking in the list
-                  children: list.map((booking) {
+                  children: [
+                  ...list.map((booking) {
                     return Padding(
                       padding: EdgeInsets.only(
                         left: sw * 0.05,
@@ -157,7 +165,14 @@ class BookingScreen extends StatelessWidget {
                         },
                       ),
                     );
-                  }).toList(),
+                  }),
+                  // Agla page aa raha hai
+                  if (controller.isLoading.value)
+                    const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: CircularProgressIndicator(),
+                    ),
+                  ],
                 ),
                 );
               }),

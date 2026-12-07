@@ -144,6 +144,8 @@ class NotificationsScreen extends StatelessWidget {
                 width: double.infinity,
                 color: colors.bgScreen,
                 child: SingleChildScrollView(
+                  // Neeche pohanchne par agla page
+                  controller: controller.scrollController,
                   child: Padding(
                     padding: EdgeInsets.only(
                       left: sw * 0.05,
@@ -153,11 +155,17 @@ class NotificationsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Obx: the green dots change when notifications are read
+                        // Obx: list API se aati hai, dots read hone par badalte hain
                         Obx(
                           () => Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (controller.isLoading.value &&
+                                  controller.notifications.isEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.all(24),
+                                  child: Center(child: CircularProgressIndicator()),
+                                ),
                               _buildSection(
                                 colors,
                                 controller,
@@ -176,6 +184,13 @@ class NotificationsScreen extends StatelessWidget {
                                 'EARLIER',
                                 controller.group('EARLIER'),
                               ),
+                              // Agla page aa raha hai
+                              if (controller.isLoading.value &&
+                                  controller.notifications.isNotEmpty)
+                                const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Center(child: CircularProgressIndicator()),
+                                ),
                             ],
                           ),
                         ),

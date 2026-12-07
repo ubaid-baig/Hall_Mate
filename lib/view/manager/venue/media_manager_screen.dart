@@ -152,8 +152,8 @@ class MediaManagerScreen extends StatelessWidget {
                       Obx(
                         () => Text(
                           isSetup
-                              ? 'Step 2 of 2 · ${controller.venue().mediaCountText()}'
-                              : controller.venue().mediaCountText(),
+                              ? 'Step 2 of 2 · ${controller.venue.value.mediaCountText()}'
+                              : controller.venue.value.mediaCountText(),
                           style: AppTextStyles.caption(color: colors.textMuted),
                         ),
                       ),
@@ -249,8 +249,14 @@ class MediaManagerScreen extends StatelessWidget {
                       const SizedBox(height: 12),
 
                       // ── The grid: rows of 3 tiles ──
-                      // Obx: a new photo appears straight away
+                      // Obx: pehle loader, phir grid (upload/delete ke baad bhi)
                       Obx(() {
+                        if (controller.isLoading.value) {
+                          return const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
                         final List<List<MediaModel>> rows = controller.rows();
 
                         if (rows.isEmpty) {

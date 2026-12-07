@@ -10,12 +10,15 @@ import 'package:hall_mate/view/manager/requests/requests_screen.dart';
 import 'package:hall_mate/view/manager/venue/venue_form_screen.dart';
 
 class ManagerNavBar extends StatelessWidget {
-  const ManagerNavBar({super.key});
+  ManagerNavBar({super.key});
+
+  // Made when this screen is made. On logout this screen closes,
+  // so the controller is removed too.
+  final ManagerNavController navController = Get.put(ManagerNavController());
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final ManagerNavController navController = Get.find<ManagerNavController>();
 
     final List<Widget> screenList = [
       const DashboardScreen(),
@@ -29,7 +32,7 @@ class ManagerNavBar extends StatelessWidget {
       backgroundColor: colors.bgScreen,
       body: Obx(() => screenList[navController.currentIndex.value]),
       bottomNavigationBar: Obx(
-        () => BottomNavigationBar(
+            () => BottomNavigationBar(
           currentIndex: navController.currentIndex.value,
           onTap: navController.changeIndex,
           type: BottomNavigationBarType.shifting,

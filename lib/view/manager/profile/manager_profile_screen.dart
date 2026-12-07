@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
-import 'package:hall_mate/controller/manager/manager_notifications_controller.dart';
+import 'package:hall_mate/controller/manager/dashboard_controller.dart';
 import 'package:hall_mate/controller/manager/manager_profile_controller.dart';
 import 'package:hall_mate/controller/shared/theme_controller.dart';
-import 'package:hall_mate/view/manager/dashboard/manager_notifications_screen.dart';
-import 'package:hall_mate/view/manager/venue/media_manager_screen.dart';
+import 'package:hall_mate/widgets/common/photo_source_sheet.dart';
+import 'package:hall_mate/widgets/common/profile_avatar.dart';
 import 'package:hall_mate/widgets/common/profile_row.dart';
 
 // Profile tab (manager). Built like the customer's Profile,
@@ -23,9 +23,8 @@ class ManagerProfileScreen extends StatelessWidget {
       ManagerProfileController(),
     );
     final ThemeController themeController = Get.find<ThemeController>();
-    final ManagerNotificationsController notificationsController = Get.put(
-      ManagerNotificationsController(),
-    );
+    // Dashboard ka controller: venue aur unread number wahi rakhta hai (API se)
+    final DashboardController dashboard = Get.put(DashboardController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
@@ -55,24 +54,17 @@ class ManagerProfileScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Obx: the photo shows after it is taken
                       Obx(
-                        () => controller.pickedImage.value != null
-                            ? CircleAvatar(
-                                radius: 36,
-                                backgroundImage:
-                                    FileImage(controller.pickedImage.value!),
-                              )
-                            : CircleAvatar(
-                                radius: 36,
-                                backgroundColor: colors.photoEmerald,
-                                child: Text(
-                                  controller.initials(),
-                                  style: AppTextStyles.titleLarge(
-                                    color: colors.photoEmeraldInk,
-                                  ),
-                                ),
-                              ),
+                        () => ProfileAvatar(
+                          photoLink: controller.photoLink(),
+                          initials: controller.initials(),
+                          isUploading: controller.isUploading(),
+                          circleColor: colors.photoEmerald,
+                          initialsColor: colors.photoEmeraldInk,
+                          onTap: () {
+                            PhotoSourceSheet.show(context, controller.changePhoto);
+                          },
+                        ),
                       ),
                       SizedBox(height: sh * 0.012),
                       Text(controller.name(), style: AppTextStyles.h2()),
@@ -114,7 +106,9 @@ class ManagerProfileScreen extends StatelessWidget {
                       SizedBox(
                         height: 44,
                         child: ElevatedButton(
-                          onPressed: controller.openCamera,
+                          onPressed: () {
+                            PhotoSourceSheet.show(context, controller.changePhoto);
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: colors.bgSurface,
                             foregroundColor: colors.textPrimary,
@@ -160,7 +154,7 @@ class ManagerProfileScreen extends StatelessWidget {
                     border: Border.all(color: colors.border),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  // Obx: the venue name, counts and unread number stay up to date
+                  // Obx: venue, photos count aur unread number (dashboard API se)
                   child: Obx(
                     () => Column(
                       children: [
@@ -168,7 +162,7 @@ class ManagerProfileScreen extends StatelessWidget {
                           icon: Icons.storefront_outlined,
                           title: 'Venue details',
                           subtitle:
-                              '${controller.venue().name} · ${controller.venue().type}',
+                              '${dashboard.venue.value.name} · ${dashboard.venue.value.type}',
                           onTap: () {
                             controller.openVenueTab();
                           },
@@ -176,18 +170,18 @@ class ManagerProfileScreen extends StatelessWidget {
                         ProfileRow(
                           icon: Icons.image_outlined,
                           title: 'Photos & videos',
-                          subtitle: controller.venue().mediaCountText(),
+                          subtitle: dashboard.venue.value.mediaCountText(),
                           onTap: () {
-                            Get.to(() => const MediaManagerScreen(isSetup: false));
+                            dashboard.openMedia();
                           },
                         ),
                         ProfileRow(
                           icon: Icons.notifications_none_rounded,
                           title: 'Notifications',
-                          subtitle: notificationsController.unreadText(),
+                          subtitle: dashboard.unreadText(),
                           showDivider: false,
                           onTap: () {
-                            Get.to(() => const ManagerNotificationsScreen());
+                            dashboard.openNotifications();
                           },
                         ),
                       ],

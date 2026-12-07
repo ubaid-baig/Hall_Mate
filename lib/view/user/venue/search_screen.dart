@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/app_colors.dart';
 import 'package:hall_mate/constants/app_text_styles.dart';
+import 'package:hall_mate/controller/user/venue/filters_controller.dart';
 import 'package:hall_mate/controller/user/venue/venue_search_controller.dart';
 import 'package:hall_mate/widgets/user/venue/venue_card.dart';
 import 'package:hall_mate/widgets/user/venue/filters_sheet.dart';
@@ -9,16 +10,21 @@ import 'package:hall_mate/controller/user/venue/favourite_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 
 class SearchScreen extends StatelessWidget {
-  const SearchScreen({super.key});
+  SearchScreen({super.key});
+
+  // Made when this screen is made (NavBarWidget makes it at login).
+  // The filters first, because VenueSearchController finds them.
+  // The Filters sheet (from Home or here) also finds the same filters.
+  final FiltersController filters = Get.put(FiltersController());
+  final VenueSearchController controller = Get.put(VenueSearchController());
+  // The saved venues (hearts). Made in NavBarWidget, so we only find it.
+  final FavouriteController favController = Get.find<FavouriteController>();
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final VenueSearchController controller = Get.put(VenueSearchController());
-    // The saved venues (hearts). Created once in main.dart.
-    final FavouriteController favController = Get.find<FavouriteController>();
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
@@ -54,15 +60,15 @@ class SearchScreen extends StatelessWidget {
                         // API: the venue type that was searched
                         // Obx: "Banquet venues" when a type is chosen in Filters
                         Obx(
-                          () => Text(
+                              () => Text(
                             controller.title(),
                             style: AppTextStyles.h3(),
                           ),
                         ),
                         const SizedBox(height: 2),
-                        // Obx: the number changes while you type
+                        // Obx: the number changes after every search
                         Obx(
-                          () => Text(
+                              () => Text(
                             controller.resultText(),
                             style: AppTextStyles.caption(
                               color: colors.textMuted,
@@ -84,12 +90,19 @@ class SearchScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: TextField(
-                      // Every letter typed is sent to the controller,
-                      // and the list below updates straight away.
+                      // The controller keeps the words, so the field and
+                      // the list always show the same search.
+                      controller: controller.searchTextController,
+                      // Every letter typed goes to the controller.
+                      // It searches when the user stops typing for 1.5 sec.
                       onChanged: (text) {
                         controller.updateSearch(text);
                       },
                       textInputAction: TextInputAction.search,
+                      // The search button on the keyboard: search right now
+                      onSubmitted: (text) {
+                        controller.searchNow();
+                      },
                       style: AppTextStyles.bodyLarge(),
                       decoration: InputDecoration(
                         filled: true,
@@ -123,52 +136,52 @@ class SearchScreen extends StatelessWidget {
                   // orange number badge on its top right corner.
                   // Obx: the number follows the chosen filters.
                   Obx(
-                    () => Stack(
-                    children: [
-                      GestureDetector(
-                        // Opens the Filters bottom sheet
-                        onTap: () {
-                          FiltersSheet.show(context);
-                        },
-                        child: Container(
-                          width: 50,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Icon(
-                            Icons.tune_rounded,
-                            size: 22,
-                            color: colors.textOnPrimary,
-                          ),
-                        ),
-                      ),
-                      // No badge when there are no filters
-                      if (controller.activeChips().isNotEmpty)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          decoration: BoxDecoration(
-                            color: colors.accent,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Center(
-                            child: Text(
-                              // How many filters are chosen
-                              '${controller.activeChips().length}',
-                              style: AppTextStyles.labelTiny(
-                                color: colors.textOnAccent,
-                              ),
+                        () => Stack(
+                      children: [
+                        GestureDetector(
+                          // Opens the Filters bottom sheet
+                          onTap: () {
+                            FiltersSheet.show(context);
+                          },
+                          child: Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Icon(
+                              Icons.tune_rounded,
+                              size: 22,
+                              color: colors.textOnPrimary,
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        // No badge when there are no filters
+                        if (controller.activeChips().isNotEmpty)
+                          Positioned(
+                            top: 4,
+                            right: 4,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: colors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Center(
+                                child: Text(
+                                  // How many filters are chosen
+                                  '${controller.activeChips().length}',
+                                  style: AppTextStyles.labelTiny(
+                                    color: colors.textOnAccent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -189,50 +202,50 @@ class SearchScreen extends StatelessWidget {
               }
 
               return SizedBox(
-              height: 38,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                itemCount: chips.length,
-                itemBuilder: (context, index) {
-                  return Padding(
-                    padding: EdgeInsets.only(
-                      left: index == 0 ? sw * 0.05 : 0,
-                      right: 8,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: colors.primarySoft,
-                        borderRadius: BorderRadius.circular(20),
+                height: 38,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: chips.length,
+                  itemBuilder: (context, index) {
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        left: index == 0 ? sw * 0.05 : 0,
+                        right: 8,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            chips[index]['label']!,
-                            style: AppTextStyles.titleSmall(
-                              color: colors.primaryInk,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: colors.primarySoft,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              chips[index]['label']!,
+                              style: AppTextStyles.titleSmall(
+                                color: colors.primaryInk,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          // Tap the x to remove this filter
-                          GestureDetector(
-                            onTap: () {
-                              controller.removeChip(chips[index]);
-                            },
-                            child: Icon(
-                              Icons.close,
-                              size: 16,
-                              color: colors.primaryInk,
+                            const SizedBox(width: 6),
+                            // Tap the x to remove this filter
+                            GestureDetector(
+                              onTap: () {
+                                controller.removeChip(chips[index]);
+                              },
+                              child: Icon(
+                                Icons.close,
+                                size: 16,
+                                color: colors.primaryInk,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
-              ),
-            );
+                    );
+                  },
+                ),
+              );
             }),
             SizedBox(height: sh * 0.008),
 
@@ -245,7 +258,7 @@ class SearchScreen extends StatelessWidget {
                   Expanded(
                     // Obx: shows the date chosen in Filters, or "Any date"
                     child: Obx(
-                      () => Text(
+                          () => Text(
                         controller.freeOnText(),
                         style: AppTextStyles.bodySmall(color: colors.textMuted),
                       ),
@@ -258,41 +271,74 @@ class SearchScreen extends StatelessWidget {
 
             // ── Venue list (this part scrolls up and down) ──
             Expanded(
-              // Obx: the list changes while you type, and when a heart is tapped
+              // Obx: the list changes after every search, and when a heart is tapped
               child: Obx(() {
-                final List<VenueModel> venues = controller.results();
+                final List<VenueModel> venues = controller.venues;
+
+                // Pehli baar load -> loader
+                if (controller.isLoading.value && venues.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
                 if (venues.isEmpty) {
                   return Padding(
                     padding: EdgeInsets.symmetric(horizontal: sw * 0.05),
-                    child: Text(
-                      controller.emptyText(),
-                      style: AppTextStyles.bodyMedium(color: colors.textMuted),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          controller.emptyText(),
+                          style: AppTextStyles.bodyMedium(color: colors.textMuted),
+                        ),
+                        // Only when words were typed: one tap back to all venues
+                        if (controller.hasSearchText())
+                          TextButton(
+                            onPressed: () {
+                              controller.clearSearch();
+                            },
+                            child: Text(
+                              'Clear search',
+                              style: AppTextStyles.titleSmall(
+                                color: colors.primaryInk,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   );
                 }
 
                 return SingleChildScrollView(
-                child: Column(
-                  children: venues.map((venue) {
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        left: sw * 0.05,
-                        right: sw * 0.05,
-                        bottom: sh * 0.018,
-                      ),
-                      child: VenueCard(
-                        venue: venue,
-                        // Red heart if this venue is saved
-                        isFavorite: favController.isSaved(venue.id),
-                        // Tap the heart: save or unsave this venue
-                        onFavoriteTap: () {
-                          favController.toggleFavourite(venue.id);
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
+                  // Neeche pohanchne par agla page (controller ka listener)
+                  controller: controller.scrollController,
+                  child: Column(
+                    children: [
+                      ...venues.map((venue) {
+                        return Padding(
+                          padding: EdgeInsets.only(
+                            left: sw * 0.05,
+                            right: sw * 0.05,
+                            bottom: sh * 0.018,
+                          ),
+                          child: VenueCard(
+                            venue: venue,
+                            // Red heart if this venue is saved
+                            isFavorite: favController.isSaved(venue.id),
+                            // Tap the heart: save or unsave this venue
+                            onFavoriteTap: () {
+                              favController.toggleFavourite(venue.id);
+                            },
+                          ),
+                        );
+                      }),
+                      // Agla page aa raha hai
+                      if (controller.isLoading.value)
+                        const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: CircularProgressIndicator(),
+                        ),
+                    ],
+                  ),
                 );
               }),
             ),

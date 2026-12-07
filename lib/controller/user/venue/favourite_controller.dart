@@ -1,38 +1,76 @@
 import 'package:get/get.dart';
 import 'package:hall_mate/constants/api_constants.dart';
 import 'package:hall_mate/controller/shared/api_controller.dart';
-import 'package:hall_mate/controller/shared/app_data_controller.dart';
 import 'package:hall_mate/model/venue_model.dart';
 
 // The saved venues (the hearts). Created once in main.dart,
-// because Home, Search, Venue detail, Saved venues and Profile all use it.
+// because Home, Search, Venue detail and Saved venues all use it.
 class FavouriteController extends GetxController {
-  final AppDataController data = Get.find<AppDataController>();
   final ApiController api = ApiController();
 
-  // The ids of the venues the logged-in customer saved
+  // Saved venues ki ids -> har card ka dil inhi se laal hota hai
   RxList<String> savedIds = <String>[].obs;
 
-  // After login: the server marks every saved venue with isFavourite
-  void loadSaved() {
-    List<String> ids = [];
-    for (var venue in data.venues) {
-      if (venue.isFavourite) {
-        ids.add(venue.id);
+  // Saved venues screen ki list (chip ke hisaab se)
+  RxList<VenueModel> savedVenues = <VenueModel>[].obs;
+  RxBool isLoading = false.obs;
+  int callNumber = 0; // har API call ka number
+
+  // ── Filter chips on the Saved venues screen ──
+  List<String> filters = ['All', 'Banquet', 'Ballroom', 'Outdoor'];
+  RxInt selectedFilterIndex = 0.obs;
+
+  // GET /api/favourites (type ho to ?type=Banquet)
+  Future<void> loadSaved() async {
+    Map<String, String> queryParams = {};
+    if (selectedFilterIndex.value != 0) {
+      queryParams.addAll({'type': filters[selectedFilterIndex.value]});
+    }
+
+    isLoading.value = true;
+    callNumber = callNumber + 1;
+    final int myCall = callNumber;
+    var response = await api.get(
+      url: ApiConstants.favouritesApi,
+      isToken: true,
+      queryParams: queryParams,
+    );
+    if (myCall != callNumber) return; // chip badal gaya, purana jawab
+    if (response.$1 == 200) {
+      var json = ApiController.readJson(response.$2);
+      List<VenueModel> list = [];
+      for (var item in json['venues']) {
+        list.add(VenueModel.fromJson(item));
+      }
+      savedVenues.assignAll(list);
+
+      // "All" ho tabhi poori ids milti hain
+      if (selectedFilterIndex.value == 0) {
+        List<String> ids = [];
+        for (var venue in list) {
+          ids.add(venue.id);
+        }
+        savedIds.assignAll(ids);
       }
     }
-    savedIds.assignAll(ids);
+    isLoading.value = false;
+  }
+
+  void selectFilter(int index) {
+    selectedFilterIndex.value = index;
+    loadSaved();
   }
 
   bool isSaved(String venueId) {
     return savedIds.contains(venueId);
   }
 
-  // The heart changes straight away. If the server says no, it changes back.
+  // Dil foran badal jaata hai. Server mana kare to wapas.
   Future<void> toggleFavourite(String venueId) async {
     final bool wasSaved = savedIds.contains(venueId);
     if (wasSaved) {
       savedIds.remove(venueId);
+      savedVenues.removeWhere((venue) => venue.id == venueId);
     } else {
       savedIds.add(venueId);
     }
@@ -51,41 +89,6 @@ class FavouriteController extends GetxController {
       var json = ApiController.readJson(response.$2);
       Get.snackbar('Not saved', '${json['message']}');
     }
-  }
-
-  // The saved venues (only the ones customers can still see)
-  List<VenueModel> savedVenues() {
-    List<VenueModel> result = [];
-    for (var id in savedIds) {
-      for (var venue in data.venues) {
-        if (venue.id == id) {
-          result.add(venue);
-        }
-      }
-    }
-    return result;
-  }
-
-  // ── Filter chips on the Saved venues screen ──
-  List<String> filters = ['All', 'Banquet', 'Ballroom', 'Outdoor'];
-  RxInt selectedFilterIndex = 0.obs;
-
-  void selectFilter(int index) {
-    selectedFilterIndex.value = index;
-  }
-
-  List<VenueModel> filteredVenues() {
-    if (selectedFilterIndex.value == 0) {
-      return savedVenues();
-    }
-    final String selectedType = filters[selectedFilterIndex.value];
-    List<VenueModel> result = [];
-    for (var venue in savedVenues()) {
-      if (venue.type == selectedType) {
-        result.add(venue);
-      }
-    }
-    return result;
   }
 
   String countText() {
