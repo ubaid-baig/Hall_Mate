@@ -245,32 +245,40 @@ class AuthController extends GetxController {
     }
   }
 
-  // Splash: no fake timer. The splash stays only as long as the work takes.
-  // "Keep me logged in" ticked last time -> ask the server (authMe),
-  // the loader shows while we wait for its answer. Not ticked -> Login now.
   Future<void> splashLoader() async {
-    final SharedPreferences prefs = await SharedPreferences.getInstance();
-    final bool keepLoggedIn = prefs.getBool('keepLoggedIn') ?? false;
+    final List<bool> results = await Future.wait([
+      checkLogin(),
+      Future.delayed(const Duration(milliseconds: 1500), () => false),
+    ]);
 
-    if (keepLoggedIn) {
-      await authMe();
-    } else {
-      await api.removeToken();
-      Get.offAll(() => LoginScreen());
-    }
-  }
-
-  // GET /api/auth/me with the saved token.
-  // 200 = the token is still good -> home. Anything else -> Login.
-  Future<void> authMe() async {
-    var response = await api.get(url: ApiConstants.meApi, isToken: true);
-    if (response.$1 == 200) {
-      var meResponse = ApiController.readJson(response.$2);
-      saveUser(meResponse['user']);
+    if (results[0]) {
       openHome();
     } else {
       Get.offAll(() => LoginScreen());
     }
+  }
+
+  Future<bool> checkLogin() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    final bool keepLoggedIn = prefs.getBool('keepLoggedIn') ?? false;
+
+    if (!keepLoggedIn) {
+      await api.removeToken();
+      return false;
+    }
+    return await authMe();
+  }
+
+  // GET /api/auth/me with the saved token.
+  // 200 = the token is still good -> home. Anything else -> Login.
+  Future<bool> authMe() async {
+    var response = await api.get(url: ApiConstants.meApi, isToken: true);
+    if (response.$1 == 200) {
+      var meResponse = ApiController.readJson(response.$2);
+      saveUser(meResponse['user']);
+      return true;
+    }
+    return false;
   }
 
   // Runs from the "Log in" button and from Done on the keyboard
