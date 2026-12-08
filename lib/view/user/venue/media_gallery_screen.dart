@@ -11,21 +11,22 @@ class MediaGalleryScreen extends StatelessWidget {
   final String venueId;
   final bool startOnVideos;
 
-  const MediaGalleryScreen({
+  MediaGalleryScreen({
     super.key,
     required this.venueId,
     this.startOnVideos = false,
   });
+
+  late final MediaGalleryController controller = Get.put(
+    MediaGalleryController(venueId: venueId, startTab: startOnVideos ? 1 : 0),
+    tag: venueId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     // The gallery always uses the dark colours, like a photo viewer
     final colors = AppColors.dark;
-    final MediaGalleryController controller = Get.put(
-      MediaGalleryController(venueId: venueId, startTab: startOnVideos ? 1 : 0),
-      tag: venueId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

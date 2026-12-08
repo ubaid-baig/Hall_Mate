@@ -12,17 +12,18 @@ import '../../../controller/user/booking/write_review_controller.dart';
 class WriteReviewScreen extends StatelessWidget {
   final String bookingId;
 
-  const WriteReviewScreen({super.key, required this.bookingId});
+  WriteReviewScreen({super.key, required this.bookingId});
+
+  late final WriteReviewController controller = Get.put(
+    WriteReviewController(bookingId),
+    tag: bookingId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final WriteReviewController controller = Get.put(
-      WriteReviewController(bookingId),
-      tag: bookingId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,

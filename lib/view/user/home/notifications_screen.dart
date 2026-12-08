@@ -8,7 +8,7 @@ import 'package:hall_mate/widgets/common/notification_tile.dart';
 
 // Notifications. Opens from the bell on the Home screen.
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({super.key});
+  NotificationsScreen({super.key});
 
   // One section: a small title (TODAY ...) and one white card with its rows.
   Widget _buildSection(
@@ -64,13 +64,14 @@ class NotificationsScreen extends StatelessWidget {
     );
   }
 
+  final NotificationsController controller = Get.put(
+    NotificationsController(),
+  );
+
   @override
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final NotificationsController controller = Get.put(
-      NotificationsController(),
-    );
 
     return Scaffold(
       // White, so the status bar area matches the white top bar.

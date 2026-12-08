@@ -13,18 +13,19 @@ import 'package:hall_mate/widgets/common/profile_row.dart';
 
 // Profile tab (customer). The manager has her own Profile screen.
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  ProfileScreen({super.key});
+
+  final ProfileController controller = Get.put(ProfileController());
+  final ThemeController themeController = Get.find<ThemeController>();
+  final FavouriteController favController = Get.find<FavouriteController>();
+  // Home ka controller: wahi unread number rakhta hai (API se)
+  final HomeController homeController = Get.put(HomeController());
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final ProfileController controller = Get.put(ProfileController());
-    final ThemeController themeController = Get.find<ThemeController>();
-    final FavouriteController favController = Get.find<FavouriteController>();
-    // Home ka controller: wahi unread number rakhta hai (API se)
-    final HomeController homeController = Get.put(HomeController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

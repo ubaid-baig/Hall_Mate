@@ -13,17 +13,18 @@ import '../../../widgets/user/booking/payment_method_tile.dart';
 class PaymentScreen extends StatelessWidget {
   final String bookingId;
 
-  const PaymentScreen({super.key, required this.bookingId});
+  PaymentScreen({super.key, required this.bookingId});
+
+  late final PaymentController controller = Get.put(
+    PaymentController(bookingId),
+    tag: bookingId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final PaymentController controller = Get.put(
-      PaymentController(bookingId),
-      tag: bookingId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,

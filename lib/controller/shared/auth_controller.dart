@@ -383,7 +383,7 @@ class AuthController extends GetxController {
 
       if (isManager()) {
         // Step 1 of the setup: the venue details form
-        Get.offAll(() => const VenueFormScreen(isSetup: true));
+        Get.offAll(() => VenueFormScreen(isSetup: true));
       } else {
         openHome();
         Get.snackbar('Welcome', 'Your account is ready');

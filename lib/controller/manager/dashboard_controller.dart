@@ -102,7 +102,7 @@ class DashboardController extends GetxController {
 
   // Photos screen. Wapas aane par count taaza.
   Future<void> openMedia() async {
-    await Get.to(() => const MediaManagerScreen(isSetup: false));
+    await Get.to(() => MediaManagerScreen(isSetup: false));
     loadDashboard();
   }
 
@@ -130,7 +130,7 @@ class DashboardController extends GetxController {
   }
 
   Future<void> openNotifications() async {
-    await Get.to(() => const ManagerNotificationsScreen());
+    await Get.to(() => ManagerNotificationsScreen());
     loadDashboard();
   }
 

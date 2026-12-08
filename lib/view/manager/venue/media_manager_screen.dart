@@ -13,7 +13,7 @@ import 'package:hall_mate/widgets/manager/media_tile.dart';
 class MediaManagerScreen extends StatelessWidget {
   final bool isSetup;
 
-  const MediaManagerScreen({super.key, required this.isSetup});
+  MediaManagerScreen({super.key, required this.isSetup});
 
   // Tap a tile: a small sheet with "Set as cover" and "Delete"
   void _showTileSheet(
@@ -112,12 +112,13 @@ class MediaManagerScreen extends StatelessWidget {
     );
   }
 
+  final MediaManagerController controller = Get.put(MediaManagerController());
+
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final MediaManagerController controller = Get.put(MediaManagerController());
 
     return Scaffold(
       backgroundColor: colors.bgSurface,

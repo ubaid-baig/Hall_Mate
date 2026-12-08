@@ -16,17 +16,17 @@ class ManagerNavBar extends StatelessWidget {
   // so the controller is removed too.
   final ManagerNavController navController = Get.put(ManagerNavController());
 
+  final List<Widget> screenList = [
+    DashboardScreen(),
+    RequestsScreen(),
+    VenueFormScreen(isSetup: false),
+    ManagerChatScreen(),
+    ManagerProfileScreen(),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-
-    final List<Widget> screenList = [
-      const DashboardScreen(),
-      const RequestsScreen(),
-      const VenueFormScreen(isSetup: false),
-      const ManagerChatScreen(),
-      const ManagerProfileScreen(),
-    ];
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

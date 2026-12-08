@@ -14,18 +14,19 @@ import 'package:hall_mate/controller/manager/manager_chat_room_controller.dart';
 class ManagerChatRoomScreen extends StatelessWidget {
   final String chatId;
 
-  const ManagerChatRoomScreen({super.key, required this.chatId});
+  ManagerChatRoomScreen({super.key, required this.chatId});
+
+  // tag: har chat ka apna controller
+  late final ManagerChatRoomController controller = Get.put(
+    ManagerChatRoomController(chatId),
+    tag: chatId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // tag: har chat ka apna controller
-    final ManagerChatRoomController controller = Get.put(
-      ManagerChatRoomController(chatId),
-      tag: chatId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,

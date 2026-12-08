@@ -9,7 +9,7 @@ import 'package:hall_mate/widgets/common/notification_tile.dart';
 // Manager notifications. Opens from the bell on the Dashboard.
 // It is the same screen as the customer's, filled with the manager's list.
 class ManagerNotificationsScreen extends StatelessWidget {
-  const ManagerNotificationsScreen({super.key});
+  ManagerNotificationsScreen({super.key});
 
   // One section: a small title (TODAY ...) and one white card with its rows.
   Widget _buildSection(
@@ -65,13 +65,14 @@ class ManagerNotificationsScreen extends StatelessWidget {
     );
   }
 
+  final ManagerNotificationsController controller = Get.put(
+    ManagerNotificationsController(),
+  );
+
   @override
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final ManagerNotificationsController controller = Get.put(
-      ManagerNotificationsController(),
-    );
 
     return Scaffold(
       // White, so the status bar area matches the white top bar.

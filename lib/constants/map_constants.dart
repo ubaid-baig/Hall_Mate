@@ -14,7 +14,16 @@ class MapConstants {
   static const double minLongitude = 66.60;
   static const double maxLongitude = 67.60;
 
-  static const double areaRadiusKm = 4;
+  static const double areaRadiusKm = 2.5;
+
+  static const Map<String, List<String>> areaNames = {
+    'Gulshan-e-Iqbal': ['gulshan e iqbal', 'gulshan iqbal'],
+    'Clifton': ['clifton'],
+    'DHA': ['dha', 'defence housing', 'defense housing', 'd h a'],
+    'North Nazimabad': ['north nazimabad'],
+    'PECHS': ['pechs', 'p e c h s', 'pakistan employees co operative housing'],
+    'Bahadurabad': ['bahadurabad'],
+  };
 
   static const Map<String, LatLng> areaCenters = {
     'Gulshan-e-Iqbal': LatLng(24.9180, 67.0971),

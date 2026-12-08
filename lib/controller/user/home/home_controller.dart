@@ -64,6 +64,7 @@ class HomeController extends GetxController {
   // ── Areas: GET /api/options (weather app ke region chips jaisa) ──
   Future<void> loadAreas() async {
     var response = await api.get(url: ApiConstants.optionsApi);
+    areasFailed = response.$1 != 200;
     if (response.$1 == 200) {
       var json = ApiController.readJson(response.$2);
       areas.clear();
@@ -72,6 +73,10 @@ class HomeController extends GetxController {
       }
     }
   }
+
+  bool areasFailed = false;
+  bool featuredFailed = false;
+  bool nearbyFailed = false;
 
   RxString selectedArea = ''.obs;
 
@@ -102,18 +107,24 @@ class HomeController extends GetxController {
       return;
     }
 
-    final String area = location.nearestArea(myPoint);
-    if (area.isNotEmpty) {
-      isDetecting.value = false;
-      selectArea(area);
-      return;
-    }
-
-    final String place = await location.placeName(myPoint);
+    final Map<String, dynamic> address = await location.readAddress(myPoint);
     if (myCall != locationCall) return;
+
+    String area = location.areaFromAddress(address);
+    if (address.isEmpty) {
+      area = location.nearestArea(myPoint);
+    }
+    final String place = location.placeFromAddress(address);
+
     isDetecting.value = false;
-    selectedArea.value = '';
-    placeText = place.isEmpty ? 'Your location' : place;
+    selectedArea.value = area;
+    if (place.isNotEmpty) {
+      placeText = place;
+    } else if (area.isNotEmpty) {
+      placeText = '$area, Karachi';
+    } else {
+      placeText = 'Your location';
+    }
     locationText.value = placeText;
     loadNearby(reset: true);
   }
@@ -135,6 +146,15 @@ class HomeController extends GetxController {
     if (!Get.isRegistered<NavController>()) return;
     if (Get.find<NavController>().currentIndex.value != 0) return;
     loadUnreadCount();
+    if (areasFailed) {
+      loadAreas();
+    }
+    if (featuredFailed && !isFeaturedLoading.value) {
+      loadFeatured();
+    }
+    if (nearbyFailed && !isNearbyLoading.value && !isDetecting.value) {
+      loadNearby(reset: true);
+    }
   }
 
   // Naya area -> "Near you" dobara page 1 se
@@ -182,6 +202,7 @@ class HomeController extends GetxController {
       queryParams: queryParams,
     );
     if (myCall != featuredCall) return; // type badal gayi, purana jawab
+    featuredFailed = response.$1 != 200;
     if (response.$1 == 200) {
       var json = ApiController.readJson(response.$2);
       List<VenueModel> list = [];
@@ -225,6 +246,7 @@ class HomeController extends GetxController {
       queryParams: queryParams,
     );
     if (myCall != callNumber) return; // beech mein naya filter aa gaya, yeh purana jawab hai
+    nearbyFailed = response.$1 != 200;
     if (response.$1 == 200) {
       var json = ApiController.readJson(response.$2);
       for (var item in json['venues']) {
@@ -263,7 +285,7 @@ class HomeController extends GetxController {
 
   // Notifications screen kholo. Wapas aane par dot ka number taaza.
   Future<void> openNotifications() async {
-    await Get.to(() => const NotificationsScreen());
+    await Get.to(() => NotificationsScreen());
     loadUnreadCount();
   }
 

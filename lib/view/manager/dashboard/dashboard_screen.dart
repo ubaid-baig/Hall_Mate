@@ -13,16 +13,17 @@ import 'package:hall_mate/widgets/manager/stat_card.dart';
 
 // Dashboard tab: the manager's home.
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  DashboardScreen({super.key});
+
+  final DashboardController controller = Get.put(DashboardController());
+  // The request cards use the same texts as the Requests tab
+  final RequestsController requestsController = Get.put(RequestsController());
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final DashboardController controller = Get.put(DashboardController());
-    // The request cards use the same texts as the Requests tab
-    final RequestsController requestsController = Get.put(RequestsController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

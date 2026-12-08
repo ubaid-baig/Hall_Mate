@@ -24,9 +24,9 @@ class NavBarWidget extends StatelessWidget {
   final List<Widget> screenList = [
     HomeScreen(),
     SearchScreen(),
-    const BookingScreen(),
-    const ChatScreen(),
-    const ProfileScreen(),
+    BookingScreen(),
+    ChatScreen(),
+    ProfileScreen(),
   ];
 
   @override

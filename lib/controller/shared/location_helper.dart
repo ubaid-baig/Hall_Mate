@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 
 class LocationHelper {
   static const Duration timeLimit = Duration(seconds: 15);
+  static const Duration gpsTimeLimit = Duration(seconds: 20);
 
   Future<(LatLng?, String)> currentLocation() async {
     try {
@@ -27,9 +28,17 @@ class LocationHelper {
         return (null, 'Location is blocked for Hall Mate. Allow it in the phone settings');
       }
 
-      Position position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-      ).timeout(timeLimit);
+      Position? position;
+      try {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium),
+        ).timeout(gpsTimeLimit);
+      } catch (e) {
+        position = await Geolocator.getLastKnownPosition();
+      }
+      if (position == null) {
+        return (null, 'Could not find your location. Try again near a window or outside');
+      }
       return (LatLng(position.latitude, position.longitude), '');
     } catch (e) {
       return (null, 'Could not find your location');
@@ -108,23 +117,47 @@ class LocationHelper {
     return parts.join(', ');
   }
 
-  Future<String> placeName(LatLng point) async {
-    final Map<String, dynamic> address = await readAddress(point);
-    String place = '';
-    for (String key in ['suburb', 'neighbourhood', 'city_district', 'town', 'city']) {
+  String placeFromAddress(Map<String, dynamic> address) {
+    List<String> parts = [];
+    for (String key in ['neighbourhood', 'suburb', 'quarter', 'city_district']) {
       final String value = '${address[key] ?? ''}'.trim();
-      if (place.isEmpty && value.isNotEmpty) {
-        place = value;
+      if (value.isNotEmpty && !parts.contains(value) && parts.length < 2) {
+        parts.add(value);
       }
     }
-    if (place.isEmpty) {
-      return '';
+    String city = '';
+    for (String key in ['city', 'town', 'state']) {
+      final String value = '${address[key] ?? ''}'.trim();
+      if (city.isEmpty && value.isNotEmpty) {
+        city = value;
+      }
     }
-    final String city = '${address['city'] ?? ''}'.trim();
-    if (city.isEmpty || city == place) {
-      return place;
+    if (city.isNotEmpty && !parts.contains(city)) {
+      parts.add(city);
     }
-    return '$place, $city';
+    return parts.join(', ');
+  }
+
+  String simpleText(String text) {
+    String result = text.toLowerCase();
+    for (String mark in ['-', '.', ',', '_']) {
+      result = result.replaceAll(mark, ' ');
+    }
+    return ' ${result.split(' ').where((word) => word.isNotEmpty).join(' ')} ';
+  }
+
+  String areaFromAddress(Map<String, dynamic> address) {
+    for (String key in ['neighbourhood', 'suburb', 'quarter', 'residential', 'city_district']) {
+      final String place = simpleText('${address[key] ?? ''}');
+      for (var entry in MapConstants.areaNames.entries) {
+        for (String name in entry.value) {
+          if (place.contains(' $name ')) {
+            return entry.key;
+          }
+        }
+      }
+    }
+    return '';
   }
 
   Future<(List<LatLng>, double, double)> roadRoute(LatLng from, LatLng to) async {

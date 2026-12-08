@@ -8,14 +8,15 @@ import 'package:hall_mate/model/offer_model.dart';
 
 // This is the "My bookings" tab.
 class BookingScreen extends StatelessWidget {
-  const BookingScreen({super.key});
+  BookingScreen({super.key});
+
+  final BookingsController controller = Get.put(BookingsController());
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final BookingsController controller = Get.put(BookingsController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

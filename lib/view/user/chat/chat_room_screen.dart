@@ -13,18 +13,19 @@ import '../../../controller/user/chat/chat_room_controller.dart';
 class ChatRoomScreen extends StatelessWidget {
   final String chatId;
 
-  const ChatRoomScreen({super.key, required this.chatId});
+  ChatRoomScreen({super.key, required this.chatId});
+
+  // tag: har chat ka apna controller
+  late final ChatRoomController controller = Get.put(
+    ChatRoomController(chatId),
+    tag: chatId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // tag: har chat ka apna controller
-    final ChatRoomController controller = Get.put(
-      ChatRoomController(chatId),
-      tag: chatId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgSurface,

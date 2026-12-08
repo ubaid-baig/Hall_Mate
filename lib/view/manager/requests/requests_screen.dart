@@ -11,14 +11,15 @@ import 'package:hall_mate/widgets/manager/request_card.dart';
 // It is built like the customer's "My bookings" tab: the same chips,
 // the same list, only the cards show the customers.
 class RequestsScreen extends StatelessWidget {
-  const RequestsScreen({super.key});
+  RequestsScreen({super.key});
+
+  final RequestsController controller = Get.put(RequestsController());
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final RequestsController controller = Get.put(RequestsController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

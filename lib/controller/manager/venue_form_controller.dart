@@ -269,7 +269,7 @@ class VenueFormController extends GetxController {
   // "Save & continue" (first setup): next is Photos & videos
   Future<void> saveAndContinue() async {
     if (await save()) {
-      Get.to(() => const MediaManagerScreen(isSetup: true));
+      Get.to(() => MediaManagerScreen(isSetup: true));
     }
   }
 

@@ -14,7 +14,7 @@ import 'package:hall_mate/widgets/manager/form_widgets.dart';
 class VenueFormScreen extends StatelessWidget {
   final bool isSetup;
 
-  const VenueFormScreen({super.key, required this.isSetup});
+  VenueFormScreen({super.key, required this.isSetup});
 
   // The "Choose your area" bottom sheet (the same one as on Home)
   void _showAreaSheet(
@@ -84,12 +84,16 @@ class VenueFormScreen extends StatelessWidget {
     );
   }
 
+  late final VenueFormController controller = Get.put(
+    VenueFormController(),
+    tag: isSetup ? 'setup' : 'myVenue',
+  );
+
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final VenueFormController controller = Get.put(VenueFormController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
@@ -399,7 +403,7 @@ class VenueFormScreen extends StatelessWidget {
                               subtitle: controller.venue.value.mediaCountText(),
                               showDivider: false,
                               onTap: () async {
-                                await Get.to(() => const MediaManagerScreen(isSetup: false));
+                                await Get.to(() => MediaManagerScreen(isSetup: false));
                                 controller.refreshVenue();
                               },
                             ),

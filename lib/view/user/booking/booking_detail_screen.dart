@@ -22,18 +22,19 @@ import 'package:hall_mate/widgets/common/status_chip.dart';
 class BookingDetailScreen extends StatelessWidget {
   final String bookingId;
 
-  const BookingDetailScreen({super.key, required this.bookingId});
+  BookingDetailScreen({super.key, required this.bookingId});
+
+  // tag: har booking ka apna controller
+  late final BookingDetailController controller = Get.put(
+    BookingDetailController(bookingId),
+    tag: bookingId,
+  );
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    // tag: har booking ka apna controller
-    final BookingDetailController controller = Get.put(
-      BookingDetailController(bookingId),
-      tag: bookingId,
-    );
 
     return Scaffold(
       backgroundColor: colors.bgScreen,

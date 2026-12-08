@@ -10,14 +10,15 @@ import 'package:hall_mate/widgets/common/conversation_tile.dart';
 // Chat tab (manager): one row for every customer who wrote to her venue.
 // It is the same screen as the customer's Chat tab, from the venue's side.
 class ManagerChatScreen extends StatelessWidget {
-  const ManagerChatScreen({super.key});
+  ManagerChatScreen({super.key});
+
+  final ManagerChatController controller = Get.put(ManagerChatController());
 
   @override
   Widget build(BuildContext context) {
     final sh = MediaQuery.of(context).size.height;
     final sw = MediaQuery.of(context).size.width;
     final colors = AppColors.of(context);
-    final ManagerChatController controller = Get.put(ManagerChatController());
 
     return Scaffold(
       backgroundColor: colors.bgScreen,
